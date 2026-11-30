@@ -1,46 +1,49 @@
 # Tekken 5 Native Port Research (Android ARMv7)
 
-Experimental PS2/Emotion Engine research project. The repository contains no proprietary game code, firmware, disc images, encryption keys, or game assets.
+Experimental PS2 hardware/runtime research project. The repository contains no proprietary game code, firmware, disc images, encryption keys, or game assets.
 
 ## Current engineering milestone
 
-Implemented source components include:
+Implemented components include:
 
 - Android ARMv7 application shell and Storage Access Framework folder selection.
 - Native JNI bridge and top-level file inventory.
-- EE/R5900 interpreter subset: integer arithmetic/logical operations, comparisons, shifts, branches/jumps, delay-slot handling, and selected byte/halfword/word/doubleword memory operations.
-- Explicit little-endian RAM access with alignment and bounds checks.
-- PS2 memory windows for EE RAM, IOP RAM and scratchpad, plus cached/uncached EE RAM aliases.
-- ELF32 little-endian MIPS executable inspection and PT_LOAD segment loading, including BSS zero-fill.
-- IRX/ET_REL loading of SHF_ALLOC sections into IOP RAM, NOBITS zero-fill, symbol/string table parsing, `_start`/`module_start` discovery, optional undefined-symbol import resolver, and MIPS REL relocations R_MIPS_16, R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16, R_MIPS_GPREL32 and R_MIPS_PC16. The loader rejects unresolved imports and unsupported relocation types rather than silently continuing.
-- IOP/R3000 interpreter subset with integer ALU, shifts, branches/jumps, architectural branch delay slots, byte/halfword/word loads and stores, HI/LO multiply/divide, basic COP0 register access, RFE, syscall/break/reserved-instruction exception entry, and KSEG virtual address translation.
-- Initial DMA normal/chain transfer and SIF packet-copy foundations.
-- Host-side regression tests executed by CI before the Android build.
-- Android ARMv7 debug APK build and artifact verification in GitHub Actions.
+- EE/R5900 interpreter subset with integer arithmetic/logical operations, comparisons, shifts, branches/jumps, delay slots, HI/LO multiply/divide, and selected memory operations.
+- PS2 memory windows for EE RAM, IOP RAM and scratchpad, with EE cached/uncached KSEG aliases.
+- ELF32 little-endian MIPS executable loading with segment validation and BSS zero-fill.
+- IRX/ET_REL section loading, NOBITS zero-fill, symbol/string table parsing, startup symbol discovery, optional import resolver, and supported MIPS REL relocations (R_MIPS_16, R_MIPS_32, R_MIPS_26, R_MIPS_HI16, R_MIPS_LO16, R_MIPS_GPREL16, R_MIPS_GPREL32 and R_MIPS_PC16).
+- IOP/R3000 interpreter subset with integer ALU, shifts, branches/jumps and delay slots, byte/halfword/word loads and stores, HI/LO multiply/divide, basic COP0 access, RFE, syscall/break/reserved-instruction exception entry, and KSEG translation.
+- DMA normal transfers and chain-tag execution for REFE, CNT, NEXT, REF, REFS, CALL, RET and END, including bounded chain traversal and CALL/RET stack validation. Scratchpad DMA and cycle-accurate arbitration are not yet implemented.
+- SIF bounded packet queue, checked memory transfers, and one-packet processing integrated into the system.
+- GS GIF PACKED/REGLIST/IMAGE parsing, A+D register addressing, register state, basic vertex capture, and 4 MiB VRAM storage.
+- A system-level path to submit GIF streams from emulated memory to the GS parser.
+- Host-side regression tests executed by CI before the Android ARMv7 debug APK build.
 
 ## Important limitations
 
-This is **not a working Tekken 5 port**, complete PS2 emulator, full static recompilation pipeline, or game launcher. The Android app currently inventories folder entries; it does not parse an ISO or launch a game.
+This is **not a working Tekken 5 port**, a complete PS2 emulator, or a static recompilation pipeline. The Android app currently inventories selected folder entries; it does not yet parse an ISO and boot a game.
 
-The EE is not complete: it still lacks full 128-bit GPR semantics, the full R5900 instruction set, COP0/COP1/COP2, TLB/exceptions/interrupts, VU0/VU1 execution, and the complete EE kernel and device model. Cached/uncached KSEG aliases are translated for RAM data accesses.
+The EE remains a partial R5900 model: full 128-bit GPR/MMI semantics, complete instruction coverage, COP0/COP1/COP2, TLB and precise exception/interrupt behavior, VU0/VU1 execution, timers, and EE kernel/device services remain outstanding.
 
-The IOP is not complete: the current R3000 interpreter is a tested instruction subset, not a complete R3000A implementation. COP0, exceptions/interrupts, timers, DMA arbitration, SIF RPC services, module imports/exports, and IOP kernel services remain outstanding.
+The IOP remains a partial R3000A model: full instruction and exception behavior, interrupts/timers, DMA arbitration, SIF RPC, module import/export ABI, and IOP kernel services remain outstanding.
 
-The ELF loader currently loads validated PT_LOAD segments from ELF32 MIPS executable images. It does not yet implement dynamic linking, relocations, overlays, ISO9660 extraction, or complete PS2-specific ELF conventions. IRX files can be inspected as relocatable ELF section tables, but cannot yet be relocated or started.
+The ELF/IRX path is not a complete PS2 runtime loader. Dynamic linking, complete relocation/ABI coverage, overlays, ISO9660 extraction, and full module lifecycle services remain outstanding.
 
-DMA, SIF and GS are early foundations only; they do not constitute full hardware emulation.
+DMA/SIF/GS are functional foundations with deterministic tests, not cycle-accurate hardware implementations. The GS currently does not rasterize a complete frame, implement the full register set, or emulate the full GIF/DMA timing model.
+
+A successful APK build validates compilation and packaging only; it does not prove that a PS2 game boots or runs.
 
 ## Next engineering gates
 
-1. Complete EE architectural state, exceptions/interrupts, COP0 and remaining R5900/MMI instructions.
-2. Complete IOP R3000A, COP0, exception/interrupt handling, timers, kernel and module lifecycle.
-3. Implement MIPS IRX relocations, import/export linking and module startup.
-4. Harden ELF loading with PS2-specific fixtures, segment/entry validation, and transactional failure behavior.
-5. Integrate EE/IOP DMA and SIF timing and RPC semantics.
-6. Add deterministic system tests and only then connect user-supplied, authorized game content.
+1. Extend EE/IOP instruction coverage, architectural state, exceptions and interrupts.
+2. Add EE/IOP DMA register semantics, channel-specific transfer modes, arbitration and interrupt signaling.
+3. Expand SIF into SIF0/SIF1 DMA channels, RPC queues and module service integration.
+4. Expand GS register/state coverage, GIF transfer modes, local-memory addressing and primitive rasterization.
+5. Add PS2 boot/runtime services and authorized game-content integration.
+6. Run deterministic host regression tests and Android APK verification after each milestone.
 
-A successful APK build validates the Android shell and compiled native code; it does not prove that a PS2 game boots or runs. The 50% target is an engineering milestone, not a playability claim.
+The 50% target is an engineering milestone, not a playability claim.
 
 ## Build and tests
 
-GitHub Actions compiles and runs the host EE and PS2 subsystem regression tests, then builds the Android ARMv7 debug APK. The APK is a research shell, not a playable game.
+GitHub Actions is intended to run host regression tests before building and verifying the Android ARMv7 debug APK.
