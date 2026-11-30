@@ -189,10 +189,12 @@ bool Ps2System::write_dma_register(size_t id,DmaRegister reg,uint32_t value,std:
    }
   }else if(id==5 || id==6){
    channel.busy=false;
+   uint64_t sif_transferred_qwc=0;
    ok=dma.start_chain(id,channel.tadr,0,memory,error,
-    [this,id,&channel](const std::vector<uint8_t>& payload,std::string& sink_error){
-     return sif.process_chain_payload(payload,memory,id==5,channel.transferred_qwc,sink_error);
+    [this,id,&sif_transferred_qwc](const std::vector<uint8_t>& payload,std::string& sink_error){
+     return sif.process_chain_payload(payload,memory,id==5,sif_transferred_qwc,sink_error);
     });
+   if(ok)channel.transferred_qwc+=sif_transferred_qwc;
   }else{
    error="DMA chain device endpoint is not implemented for this channel";
   }
