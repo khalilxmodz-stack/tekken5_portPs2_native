@@ -39,12 +39,14 @@ int main(){
 
  // GIF packed-mode tag followed by one RGBAQ qword.
  GraphicsSynthesizer gs;uint8_t gif[32]{};uint64_t tag=1ULL|(1ULL<<15)|(1ULL<<60);
- for(int i=0;i<8;i++){gif[i]=uint8_t(tag>>(8*i));}\n gif[8]=1;
+ for(int i=0;i<8;i++){gif[i]=uint8_t(tag>>(8*i));}
+ gif[8]=1;
  const uint64_t color=0x44332211ULL;for(int i=0;i<8;i++)gif[16+i]=uint8_t(color>>(8*i));
  assert(gs.consume_gif(gif,sizeof(gif),error));assert(gs.register_value(1)==color&&gs.gif_qwords()==2);
 
  // Minimal IOP addiu instruction at IOP RAM reset vector.
  Ps2System system;uint32_t addiu=(9u<<26)|(0u<<21)|(2u<<16)|7u;
  assert(system.memory.write32(0x1c000000,addiu));assert(system.step_iop(error));assert(system.iop_cpu.gpr[2]==7&&system.iop_cpu.pc==4);
- std::cout<<"PS2 subsystem tests passed\n";
+ std::cout<<"PS2 subsystem tests passed
+";
 }
