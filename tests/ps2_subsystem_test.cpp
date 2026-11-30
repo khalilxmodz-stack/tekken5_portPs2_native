@@ -19,14 +19,14 @@ int main(){
  assert(!mem.read32(0x60000000,v));
 
  std::vector<uint8_t> elf(88,0);elf[0]=0x7f;elf[1]='E';elf[2]='L';elf[3]='F';elf[4]=1;elf[5]=1;elf[6]=1;
- put16(elf,16,2);put16(elf,18,8);put32(elf,24,0x1000);put32(elf,28,52);put16(elf,42,32);put16(elf,44,1);
+ put16(elf,16,2);put16(elf,18,8);put16(elf,40,52);put32(elf,24,0x1000);put32(elf,28,52);put16(elf,42,32);put16(elf,44,1);
  put32(elf,52,1);put32(elf,56,84);put32(elf,60,0x1000);put32(elf,68,4);put32(elf,72,8);put32(elf,76,5);
  elf[84]=1;elf[85]=2;elf[86]=3;elf[87]=4;
  ImageInfo info;std::string error;assert(load_elf_irx(elf,mem,info,error));assert(info.entry==0x1000&&info.segments.size()==1);
  uint8_t loaded[8]{};assert(mem.copy_from(0x1000,loaded,8));assert(loaded[0]==1&&loaded[3]==4&&loaded[4]==0&&loaded[7]==0);
 
  std::vector<uint8_t> irx(92,0);irx[0]=0x7f;irx[1]='E';irx[2]='L';irx[3]='F';irx[4]=1;irx[5]=1;irx[6]=1;
- put16(irx,16,1);put16(irx,18,8);put32(irx,32,52);put16(irx,46,40);put16(irx,48,1);
+ put16(irx,16,1);put16(irx,18,8);put16(irx,40,52);put32(irx,32,52);put16(irx,46,40);put16(irx,48,1);
  assert(inspect_elf_irx(irx,info,error)&&info.is_irx);assert(!load_elf_irx(irx,mem,info,error));
 
  uint8_t block[32];for(int i=0;i<32;i++)block[i]=uint8_t(i+1);assert(mem.copy_to(0x2000,block,32));
@@ -59,7 +59,7 @@ int main(){
  // A real ET_REL fixture: one allocated .text section and one R_MIPS_32 relocation.
  std::vector<uint8_t> mod(52+6*40+4+43+48+14+8,0);
  mod[0]=0x7f;mod[1]='E';mod[2]='L';mod[3]='F';mod[4]=1;mod[5]=1;mod[6]=1;
- put16(mod,16,1);put16(mod,18,8);put32(mod,32,52);put16(mod,46,40);put16(mod,48,6);put16(mod,50,2);
+ put16(mod,16,1);put16(mod,18,8);put16(mod,40,52);put32(mod,32,52);put16(mod,46,40);put16(mod,48,6);put16(mod,50,2);
  const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+43, strOff=symOff+48, relOff=strOff+14;
  put32(mod,textOff,0x10);
  const uint8_t namesTab[]={0,46,116,101,120,116,0,46,115,104,115,116,114,116,97,98,0,46,115,121,109,116,97,98,0,46,115,116,114,116,97,98,0,46,114,101,108,46,116,101,120,116,0};
