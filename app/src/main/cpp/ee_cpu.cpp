@@ -45,6 +45,8 @@ Decoded decode(uint32_t w) {
     if (opcode == 0) {
         switch (fn) {
             case 0x00: d.op=Op::Sll; break; case 0x02: d.op=Op::Srl; break;
+            case 0x0a: d.op=Op::Movz; break; case 0x0b: d.op=Op::Movn; break;
+            case 0x0f: d.op=Op::Sync; break;
             case 0x03: d.op=Op::Sra; break; case 0x04: d.op=Op::Sllv; break;
             case 0x06: d.op=Op::Srlv; break; case 0x07: d.op=Op::Srav; break;
             case 0x08: d.op=Op::Jr; break; case 0x09: d.op=Op::Jalr; break;
@@ -109,7 +111,9 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
     uint32_t branch_target = 0;
 
     switch (d.op) {
-        case Op::Nop: break;
+        case Op::Nop: case Op::Sync: break;
+        case Op::Movz: if(c.gpr[d.rt]==0)c.gpr[d.rd]=c.gpr[d.rs]; break;
+        case Op::Movn: if(c.gpr[d.rt]!=0)c.gpr[d.rd]=c.gpr[d.rs]; break;
         case Op::Addi: case Op::Addiu: c.gpr[d.rt] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rs] + signed_imm)); break;
         case Op::Slti: c.gpr[d.rt] = static_cast<int64_t>(c.gpr[d.rs]) < signed_imm; break;
         case Op::Sltiu: c.gpr[d.rt] = c.gpr[d.rs] < static_cast<uint64_t>(signed_imm); break;
