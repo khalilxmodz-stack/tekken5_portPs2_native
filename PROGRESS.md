@@ -13,13 +13,15 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 | DMA | 5/10 | Normal mode and bounded tag walker connected to GIF and SIF channel endpoints; SPR, arbitration and timing absent |
 | SIF | 3/10 | Bidirectional SIF0/SIF1 chain endpoints using bounded 16-byte software descriptors; hardware packet framing, RPC, IOP-side DMA and interrupts absent |
 | GS / GIF | 3/10 | GIF parsing, PSMCT32 triangles, nearest PSMCT32 textures, PSMZ32 depth and PSMCT32 host-to-local transfer; broader formats and readback absent |
-| Game boot/runtime | 0/10 | ISO9660 reader groundwork exists but is not connected to boot; PS2 BIOS/kernel/runtime absent; Tekken 5 does not boot |
+| Game boot/runtime | 1/10 | ISO9660 SYSTEM.CNF BOOT2 lookup is wired to ELF loading; BIOS/kernel/runtime and title boot remain absent |
 | Android integration | 2/10 | ARMv7 APK shell and folder selection; no end-to-end game execution |
 | Regression / CI | 4/10 | Host tests and APK build/verification workflow; hardware conformance and broad instruction/device suites absent |
 
 **Total: 30 / 100.**
 
 ## Recently added
+
+- Connected ISO9660 SYSTEM.CNF `BOOT2` lookup to executable file loading through `Ps2System::boot_iso`; it mounts the disc image, extracts BOOT2 path, reads the executable and invokes the ELF loader. BIOS/kernel/IOP boot services remain unimplemented, so this is a loader path, not full PS2 boot.
 
 - Initial standalone 128-bit MMI lane primitives (`PADDW`, `PSUBW`, `PAND`, `POR`, `PXOR`, `PNOR`) with a host regression test wired into the Android workflow. This is not yet decoded/integrated into EE CPU state or execution and is not full MMI coverage.
 
@@ -39,7 +41,7 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 1. Replace the current software SIF chain descriptor bridge with hardware-compatible packet framing, RPC, IOP-side DMA and interrupt synchronization.
 2. Extend GS texture formats/CLUTs, perspective interpolation, blending, depth formats and local-to-host VRAM readback.
 3. Expand EE/IOP architectural state and instruction coverage, precise exception/interrupt handling, timers and kernel-facing devices.
-4. Add ISO9660 loading, boot ROM/kernel services and a repeatable title boot test.
+4. Add BIOS/kernel services, IOP initialization/module boot sequence and a repeatable title boot test.
 5. Validate on hardware/emulator reference traces; only then revise compatibility claims.
 
 A successful host test or APK build proves only that the tested code compiles and passes those tests. It does not prove PS2 hardware accuracy or game playability.
