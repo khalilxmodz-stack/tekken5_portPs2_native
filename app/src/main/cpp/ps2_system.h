@@ -1,0 +1,18 @@
+#pragma once
+#include "ee_cpu.h"
+#include "ps2_dma_sif.h"
+#include "ps2_gs.h"
+#include "ps2_loader.h"
+#include <cstdint>
+#include <string>
+namespace ps2 {
+struct IopState {uint32_t gpr[32]{};uint32_t pc=0;bool halted=false;uint64_t instructions=0;};
+class Ps2System {
+public:
+ MemoryBus memory;DmaController dma;SifBridge sif;GraphicsSynthesizer gs;
+ ee::CpuState ee_cpu;IopState iop_cpu;
+ bool load_elf(const std::vector<uint8_t>& image,ImageInfo& info,std::string& error);
+ bool step_iop(std::string& error);
+ bool step_ee(std::string& error);
+};
+}
