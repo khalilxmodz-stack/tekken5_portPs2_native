@@ -20,6 +20,6 @@ private:
  std::array<uint64_t,128> regs_{};
  std::vector<uint8_t> vram_;
  std::vector<GsVertex> vertices_;
- uint8_t color_[4]{255,255,255,255};
+ uint8_t color_[4]{255,255,255,255};\n uint64_t gif_qwords_=0;
 };
 }
