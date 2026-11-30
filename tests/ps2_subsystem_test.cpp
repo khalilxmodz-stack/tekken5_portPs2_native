@@ -87,6 +87,8 @@ int main(){
  assert(system.memory.write32(0x1c000024,0x0000000cu));
  assert(system.step_iop(error));assert(system.iop_cpu.pc==0x80000080u);
  assert(system.iop_cpu.cop0[14]==36u&&((system.iop_cpu.cop0[13]>>2)&31u)==8u);
+ assert(system.memory.write32(0x1c000080,(0x10u<<26)|(2u<<16)|(14u<<11)));
+ assert(system.step_iop(error));assert(system.iop_cpu.gpr[2]==36u&&system.iop_cpu.pc==0x80000084u);
 
  std::cout << "PS2 subsystem tests passed" << std::endl;
 }
