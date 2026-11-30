@@ -62,7 +62,7 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
  for(uint16_t ri=0;ri<shnum;ri++){
   const Section&r=sh[ri];if(r.type!=9)continue;
   if(r.info>=shnum||r.link>=shnum||sh[r.info].size==0||sh[r.link].type!=2||r.entsize<8||r.size%r.entsize){e="invalid IRX relocation section";return false;}
-  const Section&target=sh[r.info];const Section&symtab=sh[r.link];if(symtab.entsize<16||symtab.size%symtab.entsize||symtab.link>=shnum||sh[symtab.link].type!=3){e="invalid IRX symbol table";return false;}
+  const Section&symtab=sh[r.link];if(symtab.entsize<16||symtab.size%symtab.entsize||symtab.link>=shnum||sh[symtab.link].type!=3){e="invalid IRX symbol table";return false;}
   const Section&strtab=sh[symtab.link];std::map<uint32_t,std::vector<PendingHi>> pending;
   for(uint32_t ro=0;ro<r.size;ro+=r.entsize){
    const uint32_t off=u32(b,r.offset+ro),riinfo=u32(b,r.offset+ro+4),sym=riinfo>>8,type=riinfo&255;
