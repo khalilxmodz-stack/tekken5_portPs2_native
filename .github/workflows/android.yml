@@ -18,6 +18,8 @@ jobs:
       /tmp/ps2_subsystem_test
       c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/iso9660.cpp tests/iso9660_test.cpp -o /tmp/iso9660_test
       /tmp/iso9660_test
+      c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/ee_mmi.cpp tests/ee_mmi_test.cpp -o /tmp/ee_mmi_test
+      /tmp/ee_mmi_test
    - uses: actions/setup-java@v4
      with:
       distribution: temurin
