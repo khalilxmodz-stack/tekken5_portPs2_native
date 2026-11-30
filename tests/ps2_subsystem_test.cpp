@@ -55,5 +55,27 @@ int main(){
  assert(system.step_iop(error));
  assert(system.memory.write32(0x1c000018,(0x20u<<26)|(4u<<21)|(5u<<16)|0u));
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[5]==0xffffff80u);
- std::cout << "PS2 subsystem tests passed" << std::endl;
+
+ // A real ET_REL fixture: one allocated .text section and one R_MIPS_32 relocation.
+ std::vector<uint8_t> mod(52+6*40+4+40+32+8+8,0);
+ mod[0]=0x7f;mod[1]='E';mod[2]='L';mod[3]='F';mod[4]=1;mod[5]=1;mod[6]=1;
+ put16(mod,16,1);put16(mod,18,8);put32(mod,32,52);put16(mod,46,40);put16(mod,48,6);put16(mod,50,2);
+ const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+40, strOff=symOff+32, relOff=strOff+8;
+ put32(mod,textOff,0x10);
+ const char namesTab[]="\\0.text\\0.shstrtab\\0.symtab\\0.strtab\\0.rel.text\\0";
+ for(size_t i=0;i<sizeof(namesTab)-1;i++)mod[namesOff+i]=uint8_t(namesTab[i]);
+ const char stringsTab[]="\\0local\\0";for(size_t i=0;i<sizeof(stringsTab)-1;i++)mod[strOff+i]=uint8_t(stringsTab[i]);
+ // Section 1: allocatable text, section 2: names, 3: symbols, 4: strings, 5: REL.
+ auto section=[&](int n,uint32_t name,uint32_t type,uint32_t flags,uint32_t off,uint32_t size,uint32_t link,uint32_t info,uint32_t align,uint32_t ents){size_t p=52+size_t(n)*40;put32(mod,p,name);put32(mod,p+4,type);put32(mod,p+8,flags);put32(mod,p+16,off);put32(mod,p+20,size);put32(mod,p+24,link);put32(mod,p+28,info);put32(mod,p+32,align);put32(mod,p+36,ents);};
+ section(1,1,1,2,uint32_t(textOff),4,0,0,4,0);
+ section(2,7,3,0,uint32_t(namesOff),40,0,0,1,0);
+ section(3,17,2,0,uint32_t(symOff),32,4,1,4,16);
+ section(4,25,3,0,uint32_t(strOff),8,0,0,1,0);
+ section(5,33,9,0,uint32_t(relOff),8,3,1,4,8);
+ put32(mod,symOff+16,1);put32(mod,symOff+20,0x20);put16(mod,symOff+30,1);
+ put32(mod,relOff,0);put32(mod,relOff+4,(1u<<8)|2u);
+ ImageInfo moduleInfo;std::string moduleError;assert(inspect_elf_irx(mod,moduleInfo,moduleError));
+ assert(load_elf_irx(mod,mem,moduleInfo,moduleError));assert(moduleInfo.sections.size()==1);
+ uint32_t relocated=0;assert(mem.read32(0x1c001000,relocated));assert(relocated==0x1c001030);
+\n std::cout << "PS2 subsystem tests passed" << std::endl;
 }
