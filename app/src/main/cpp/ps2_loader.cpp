@@ -21,7 +21,8 @@ bool inspect_elf_irx(const std::vector<uint8_t>& b,ImageInfo& out,std::string& e
  out.type=u16(b,16);out.machine=u16(b,18);out.entry=u32(b,24);
  if(out.machine!=8){e="ELF machine is not MIPS";return false;}
  if(out.type!=2&&out.type!=3&&out.type!=1){e="unsupported ELF object type";return false;}
- const uint32_t phoff=u32(b,28),shoff=u32(b,32);const uint16_t ehsize=u16(b,40),phents=u16(b,42),phnum=u16(b,44),shents=u16(b,46),shnum=u16(b,48);\n if(ehsize<52){e="invalid ELF header size";return false;}
+ const uint32_t phoff=u32(b,28),shoff=u32(b,32);const uint16_t ehsize=u16(b,40),phents=u16(b,42),phnum=u16(b,44),shents=u16(b,46),shnum=u16(b,48);
+ if(ehsize<52){e="invalid ELF header size";return false;}
  out.is_irx=out.type==1;
  if(out.type==1){
   if(shents<40||shnum==0||!range(b.size(),shoff,uint64_t(shents)*shnum)){e="invalid IRX section table";return false;}
@@ -90,10 +91,11 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
   }
   for(const auto&entry:pending)if(!entry.second.empty()){e="IRX HI16 relocation has no matching LO16";return false;}
  }
- // Commit only after every section and relocation has validated.
- for(const auto&w:writes)if(!w.bytes.empty()&&!m.copy_to(w.address,w.bytes.data(),w.bytes.size())){e="IRX section destination is unmapped";return false;}
  info.entry=0;
- for(uint16_t si=0;si<shnum;si++)if(sh[si].type==2&&sh[si].entsize>=16&&sh[si].link<shnum){const Section&st=sh[si];const Section&strings=sh[st.link];for(uint32_t so=0;so+16<=st.size;so+=st.entsize){size_t p=st.offset+so;std::string n=str_at(b,strings,u32(b,p));uint16_t ndx=u16(b,p+14);if((n=="_start"||n=="module_start")&&ndx<shnum&&addresses[ndx]){info.entry=addresses[ndx]+u32(b,p+4);break;}}if(info.entry)break;}
+ for(uint16_t si=0;si<shnum;si++)if(sh[si].type==2&&sh[si].entsize>=16&&sh[si].link<shnum&&sh[sh[si].link].type==3){const Section&st=sh[si];const Section&strings=sh[st.link];for(uint32_t so=0;so+16<=st.size;so+=st.entsize){size_t p=st.offset+so;std::string n=str_at(b,strings,u32(b,p));uint16_t ndx=u16(b,p+14);if((n=="_start"||n=="module_start")&&ndx<shnum&&addresses[ndx]){info.entry=addresses[ndx]+u32(b,p+4);break;}}if(info.entry)break;}
+ if(!info.entry){e="IRX module has no _start or module_start symbol";return false;}
+ // Commit only after every section, relocation and startup symbol has validated.
+ for(const auto&w:writes)if(!w.bytes.empty()&&!m.copy_to(w.address,w.bytes.data(),w.bytes.size())){e="IRX section destination is unmapped";return false;}
  return true;
 }
 }
