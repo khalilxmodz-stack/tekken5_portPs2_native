@@ -112,7 +112,7 @@ int main(){
  // BITBLTBUF/TRXPOS/TRXREG/TRXDIR route IMAGE pixels to a selected VRAM rectangle.
  GraphicsSynthesizer transfer_test;
  std::vector<uint8_t> transfer_gif(16+4*16+16+16,0);
- put64(transfer_gif,0,4u|(1u<<15)|(1ULL<<60));put64(transfer_gif,8,0x0e);
+ put64(transfer_gif,0,4u|(1ULL<<60));put64(transfer_gif,8,0x0e);
  const uint64_t transfer_regs[]={0x50,0x51,0x52,0x53};
  const uint64_t transfer_values[]={(uint64_t(2u)<<32)|(uint64_t(1u)<<48),
   (uint64_t(2u)<<32)|(uint64_t(3u)<<48),uint64_t(2u)|(uint64_t(2u)<<32),0u};
