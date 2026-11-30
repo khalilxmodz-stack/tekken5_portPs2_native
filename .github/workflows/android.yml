@@ -14,9 +14,8 @@ jobs:
      with:
       distribution: temurin
       java-version: '17'
-   - uses: android-actions/setup-android@v3
    - name: Install Android SDK components
-     run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+     run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
    - name: Install Gradle 8.9
      run: |
       curl -L --fail https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
