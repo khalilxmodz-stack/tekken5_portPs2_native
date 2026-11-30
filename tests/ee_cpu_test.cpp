@@ -68,7 +68,7 @@ int main() {
     assert(c.pc == 0x60 && !c.delay_pending);
 
     // Out-of-range access fails without advancing the program counter.
-    c.pc = 44;
+    c.pc = 0x60;
     c.gpr[1] = 63;
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
     assert(c.pc == 0x60 && !error.empty());
