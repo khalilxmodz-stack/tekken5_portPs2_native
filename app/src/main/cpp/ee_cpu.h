@@ -22,7 +22,7 @@ enum class Op {
     Beq, Bne, Blez, Bgtz, Bltz, Bgez, Bltzal, Bgezal,
     Mfhi, Mthi, Mflo, Mtlo, Mult, Multu, Div, Divu,
     Daddiu, Daddu, Dsubu, Dsll, Dsrl, Dsra, Dsllv, Dsrlv, Dsrav,
-    Lb, Lbu, Lh, Lhu, Lw, Lwu, Ld, Sb, Sh, Sw, Sd,
+    Lb, Lbu, Lh, Lhu, Lw, Lwu, Ld, Lwl, Lwr, Sb, Sh, Sw, Sd, Swl, Swr,
     Unknown
 };
 
