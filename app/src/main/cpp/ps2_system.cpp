@@ -110,6 +110,36 @@ bool Ps2System::step_iop(std::string&e){
   if(op==0x21)value=uint32_t(int32_t(int16_t(value)));
   iop_cpu.gpr[rt]=value;break;
  }
+ case 0x22:case 0x26:{
+  const uint32_t address=a+uint32_t(simm),offset=address&3u;
+  uint32_t word=0;if(!load(address&~3u,4,word))return false;
+  const uint32_t old=iop_cpu.gpr[rt];
+  if(op==0x22){
+   const uint32_t shift=(3u-offset)*8u;
+   const uint32_t preserve=shift?((1u<<shift)-1u):0u;
+   iop_cpu.gpr[rt]=(old&preserve)|(word<<shift);
+  }else{
+   const uint32_t shift=offset*8u;
+   const uint32_t preserve=shift?(0xffffffffu<<(32u-shift)):0u;
+   iop_cpu.gpr[rt]=(old&preserve)|(word>>shift);
+  }
+  break;
+ }
+ case 0x2a:case 0x2e:{
+  const uint32_t address=a+uint32_t(simm),offset=address&3u;
+  uint32_t word=0;if(!load(address&~3u,4,word))return false;
+  uint32_t mask=0,merged=0;
+  if(op==0x2a){
+   const uint32_t shift=(3u-offset)*8u;
+   mask=offset==3u?0xffffffffu:((1u<<((offset+1u)*8u))-1u);
+   merged=(word&~mask)|((b>>shift)&mask);
+  }else{
+   mask=offset==0u?0xffffffffu:(0xffffffffu<<(offset*8u));
+   merged=(word&~mask)|((b<<(offset*8u))&mask);
+  }
+  if(!store(address&~3u,4,merged))return false;
+  break;
+ }
  case 0x28:case 0x29:case 0x2b:{
   const size_t width=op==0x28?1:op==0x29?2:4;
   const uint32_t address=a+uint32_t(simm);
