@@ -49,6 +49,10 @@ Important DMA/SIF limits:
 
 GS is still a deliberately small functional slice. It does not implement the complete GS register set, all primitive topologies, perspective-correct interpolation, CLUT/indexed texture formats, mipmaps, filtering/wrap modes, blending/alpha tests, additional depth formats/tests, frame formats, swizzling, local-to-host readback, display timing, SIGNAL/FINISH/LABEL behavior, or cycle-accurate GIF/GS synchronization. The current texture and transfer paths intentionally support only a narrow PSMCT32 subset.
 
+### ISO9660 groundwork
+
+- Added a bounded ISO9660 reader for mounting a PVD and resolving directory/file paths with case-insensitive names and version suffix handling. Host test coverage is added to CI; validation is pending its run. This is not yet connected to BIOS/kernel boot or the Android UI.
+
 ### Android application and tests
 
 - Android ARMv7 application shell, Storage Access Framework folder selection, and native JNI bridge.
@@ -69,7 +73,7 @@ This is **not** a working Tekken 5 port, complete PS2 emulator, or static recomp
 2. Extend SIF descriptor bridge into authentic SIF0/SIF1 packet framing, RPC protocol, IOP-side DMA endpoints and interrupt/synchronization behavior.
 3. Expand GS texture support beyond PSMCT32 nearest sampling, add CLUT/indexed formats, blending/alpha tests, more Z formats and local-to-host transfers.
 4. Implement SPR transfers, DMAC arbitration, channel timing and interrupt delivery.
-5. Add ISO9660/game boot flow and the PS2 runtime services needed by an authorized game image.
+5. Connect ISO9660 to the PS2 boot flow; BIOS/kernel boot and runtime services are still unimplemented.
 6. Keep host regression tests and Android APK verification green after each increment.
 
 A percentage milestone is an engineering estimate, not a playability claim. Do not infer that the game is runnable from an APK build alone.
