@@ -165,5 +165,18 @@ int main(){
  assert(system.memory.write32(0x1c00010c,(0x2eu<<26)|(1u<<21)|(10u<<16)|3u));
  assert(system.step_iop(error));assert(system.memory.read32(0x1c000200,relocated)&&relocated==0x44bbccddu);
 
+ // IOP REGIMM link branches and JALR's explicitly selected link register.
+ system.iop_cpu.pc=0x300;system.iop_cpu.gpr[1]=0xffffffffu;
+ assert(system.memory.write32(0x1c000300,(1u<<26)|(1u<<21)|(16u<<16)|1u));
+ assert(system.memory.write32(0x1c000304,(9u<<26)|(2u<<16)|9u));
+ assert(system.step_iop(error));
+ assert(system.iop_cpu.gpr[31]==0x308u&&system.iop_cpu.delay_pending&&system.iop_cpu.pc==0x304u);
+ assert(system.step_iop(error));
+ assert(system.iop_cpu.gpr[2]==9u&&system.iop_cpu.pc==0x308u&&!system.iop_cpu.delay_pending);
+ system.iop_cpu.pc=0x320;system.iop_cpu.gpr[1]=0x340;system.iop_cpu.gpr[31]=0xdeadbeefu;
+ assert(system.memory.write32(0x1c000320,(1u<<21)|0x09u));
+ assert(system.memory.write32(0x1c000324,0));
+ assert(system.step_iop(error));assert(system.iop_cpu.gpr[31]==0xdeadbeefu&&system.iop_cpu.delay_pending);
+ assert(system.step_iop(error));assert(system.iop_cpu.pc==0x340u);
  std::cout << "PS2 subsystem tests passed" << std::endl;
 }
