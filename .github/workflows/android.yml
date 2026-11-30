@@ -13,7 +13,9 @@ jobs:
    - name: Test EE interpreter on host
      run: |
       c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/ee_cpu.cpp tests/ee_cpu_test.cpp -o /tmp/ee_cpu_test
-      /tmp/ee_cpu_test\n      c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/ps2_memory.cpp app/src/main/cpp/ps2_loader.cpp app/src/main/cpp/ps2_dma_sif.cpp app/src/main/cpp/ps2_gs.cpp app/src/main/cpp/ps2_system.cpp app/src/main/cpp/ee_cpu.cpp tests/ps2_subsystem_test.cpp -o /tmp/ps2_subsystem_test\n      /tmp/ps2_subsystem_test
+      /tmp/ee_cpu_test
+      c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/ps2_memory.cpp app/src/main/cpp/ps2_loader.cpp app/src/main/cpp/ps2_dma_sif.cpp app/src/main/cpp/ps2_gs.cpp app/src/main/cpp/ps2_system.cpp app/src/main/cpp/ee_cpu.cpp tests/ps2_subsystem_test.cpp -o /tmp/ps2_subsystem_test
+      /tmp/ps2_subsystem_test
    - uses: actions/setup-java@v4
      with:
       distribution: temurin
