@@ -1,6 +1,6 @@
 # Project progress
 
-**Current estimate: 31% — engineering coverage, not game compatibility.**
+**Current estimate: 27% — engineering coverage, not game compatibility.**
 
 This is a transparent weighted scorecard. Each area contributes 10 percentage points to the total. A score reflects implemented and regression-tested behavior, not the number of files or lines of code.
 
@@ -17,7 +17,7 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 | Android integration | 2/10 | ARMv7 APK shell and folder selection; no end-to-end game execution |
 | Regression / CI | 4/10 | Host tests and APK build/verification workflow; hardware conformance and broad instruction/device suites absent |
 
-**Total: 30 / 100.**
+**Total: 27 / 100.**
 
 ## Recently added
 
@@ -29,7 +29,7 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 ## Next completion gates
 
 1. Add SIF chain endpoint semantics and bidirectional EE/IOP SIF0/SIF1 protocol/RPC handling.
-2. Add GS depth test/Z-buffer, texture and CLUT sampling, then correct BITBLTBUF/TRXPOS/TRXREG/TRXDIR transfers and PSM layouts.
+2. Add texture and CLUT sampling, then correct BITBLTBUF/TRXPOS/TRXREG/TRXDIR transfers and PSM layouts.
 3. Expand EE/IOP instruction coverage, architectural state, precise exceptions, interrupts and timers with isolated tests.
 4. Add ISO9660 loading, boot ROM/kernel services and a repeatable title boot test.
 5. Validate on hardware/emulator reference traces; only then revise compatibility claims.
