@@ -54,6 +54,12 @@ int main(){
  for(int i=0;i<8;i++)ad[i]=uint8_t(adtag>>(8*i));
  ad[8]=uint8_t(color);ad[9]=uint8_t(color>>8);ad[10]=uint8_t(color>>16);ad[11]=uint8_t(color>>24);ad[24]=1;
  assert(gs.consume_gif(ad,sizeof(ad),error));assert(gs.register_value(1)==color);
+ // IMAGE mode consumes exactly NLOOP qwords, not one qword per loop body.
+ uint8_t image_gif[32]{};uint64_t image_tag=1ULL|(1ULL<<15)|(2ULL<<58);
+ for(int i=0;i<8;i++)image_gif[i]=uint8_t(image_tag>>(8*i));
+ for(int i=0;i<16;i++)image_gif[16+i]=uint8_t(0xa0+i);
+ assert(gs.consume_gif(image_gif,sizeof(image_gif),error));
+ for(int i=0;i<16;i++)assert(gs.vram()[i]==uint8_t(0xa0+i));
 
  Ps2System system;
  // addiu v0,zero,7
