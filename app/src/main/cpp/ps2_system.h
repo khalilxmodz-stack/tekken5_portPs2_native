@@ -28,5 +28,6 @@ public:
  bool step_ee(std::string& error);
  bool process_sif_packet(std::string& error);
  bool submit_gif_from_memory(uint32_t address,size_t bytes,std::string& error);
+ bool write_dma_register(size_t channel,DmaRegister reg,uint32_t value,std::string& error);
 };
 }
