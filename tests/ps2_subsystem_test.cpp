@@ -74,15 +74,20 @@ int main(){
  // Device-facing DMA register path: EE DMA channel 2 feeds the GS GIF parser.
  std::vector<uint8_t> triangle_gif(16+7*16,0);
  auto put64=[](std::vector<uint8_t>&v,size_t p,uint64_t x){for(int n=0;n<8;n++)v[p+size_t(n)]=uint8_t(x>>(8*n));};
- put64(triangle_gif,0,7u|(1u<<15)|(1ULL<<60));put64(triangle_gif,8,0x0e);
- const uint64_t gs_values[]={uint64_t(1u<<16),uint64_t(63u<<16)|(uint64_t(63u)<<48),3u,0xff0000ffu,
-  uint64_t(256u)|(uint64_t(256u)<<16),uint64_t(768u)|(uint64_t(256u)<<16),uint64_t(256u)|(uint64_t(768u)<<16)};
- const uint64_t gs_regs[]={0x4c,0x40,0x00,0x01,0x05,0x05,0x05};
- for(size_t n=0;n<7;n++){put64(triangle_gif,16+n*16,gs_values[n]);put64(triangle_gif,24+n*16,gs_regs[n]);}
+ put64(triangle_gif,0,9u|(1u<<15)|(1ULL<<60));put64(triangle_gif,8,0x0e);
+ const uint64_t gs_values[]={uint64_t(1u<<16),uint64_t(63u<<16)|(uint64_t(63u)<<48),
+  uint64_t(1u)|(uint64_t(0x30u)<<24),(1u<<16)|(1u<<17),3u,0xff0000ffu,
+  uint64_t(256u)|(uint64_t(256u)<<16)|(uint64_t(0x1234u)<<32),
+  uint64_t(768u)|(uint64_t(256u)<<16)|(uint64_t(0x1234u)<<32),
+  uint64_t(256u)|(uint64_t(768u)<<16)|(uint64_t(0x1234u)<<32)};
+ const uint64_t gs_regs[]={0x4c,0x40,0x4e,0x47,0x00,0x01,0x05,0x05,0x05};
+ for(size_t n=0;n<9;n++){put64(triangle_gif,16+n*16,gs_values[n]);put64(triangle_gif,24+n*16,gs_regs[n]);}
  GraphicsSynthesizer raster_test;assert(raster_test.consume_gif(triangle_gif.data(),triangle_gif.size(),error));
  assert(raster_test.rasterized_pixels()>0);
  const size_t red_pixel=(20u*64u+20u)*4u;
  assert(raster_test.vram()[red_pixel]==255&&raster_test.vram()[red_pixel+1]==0&&raster_test.vram()[red_pixel+3]==255);
+ const size_t depth_pixel=8192u+(20u*64u+20u)*4u;
+ assert(raster_test.vram()[depth_pixel]==0x34&&raster_test.vram()[depth_pixel+1]==0x12);
  Ps2System device_dma;
  assert(device_dma.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
  assert(device_dma.write_dma_register(2,DmaRegister::MADR,0x20000,error));
