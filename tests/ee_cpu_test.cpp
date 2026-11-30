@@ -73,6 +73,24 @@ int main() {
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
     assert(c.pc == 0x60 && !error.empty());
 
+    // EE little-endian LWL/LWR merge loads and SWL/SWR merge stores.
+    c.gpr[1] = 0x80000020ULL;
+    c.gpr[10] = 0x11223344u;
+    ram[32]=0xdd; ram[33]=0xcc; ram[34]=0xbb; ram[35]=0xaa;
+    c.pc = 0x64;
+    assert(step(c, i(0x22, 1, 10, 0), ram, sizeof(ram), error));
+    assert(c.gpr[10] == 0xffffffffdd223344ULL);
+    c.gpr[10] = 0x11223344u; c.pc = 0x68;
+    assert(step(c, i(0x26, 1, 10, 3), ram, sizeof(ram), error));
+    assert(c.gpr[10] == 0x112233aaULL);
+    c.gpr[10] = 0x11223344u; c.pc = 0x6c;
+    assert(step(c, i(0x2a, 1, 10, 0), ram, sizeof(ram), error));
+    assert(ram[32]==0x11 && ram[33]==0xcc && ram[34]==0xbb && ram[35]==0xaa);
+    ram[32]=0xdd; ram[33]=0xcc; ram[34]=0xbb; ram[35]=0xaa;
+    c.pc = 0x70;
+    assert(step(c, i(0x2e, 1, 10, 3), ram, sizeof(ram), error));
+    assert(ram[32]==0xdd && ram[33]==0xcc && ram[34]==0xbb && ram[35]==0x44);
+
     std::cout << "EE interpreter tests passed\n";
     return 0;
 }
