@@ -75,7 +75,8 @@ bool DmaController::start_normal(size_t id,uint32_t src,uint32_t dst,
 }
 
 bool DmaController::start_chain(size_t id,uint32_t tag_address,uint32_t dst,
-                                MemoryBus& bus,std::string& error) {
+                                MemoryBus& bus,std::string& error,
+                                const std::function<bool(const std::vector<uint8_t>&,std::string&)>& device_sink) {
     if (id>=kChannels) { error="invalid DMA channel"; return false; }
     auto& channel=channels_[id];
     if (channel.busy) { error="DMA channel already busy"; return false; }
@@ -89,6 +90,8 @@ bool DmaController::start_chain(size_t id,uint32_t tag_address,uint32_t dst,
     uint32_t cursor=tag_address, output=dst;
     std::array<uint32_t,2> return_stack{};
     size_t stack_depth=0;
+    std::vector<uint8_t> device_payload;
+    constexpr size_t kMaxDevicePayload=64u*1024u*1024u;
 
     for (size_t count=0;count<kMaxChainTags;count++) {
         uint8_t raw[16]{};
@@ -128,9 +131,26 @@ bool DmaController::start_chain(size_t id,uint32_t tag_address,uint32_t dst,
                 error="invalid DMA tag ID"; state.busy=false; channel=state; return false;
         }
 
-        if ((qwc && (payload&15u)) ||
-            !copy_qwc(bus,payload,output,qwc,state,error)) {
-            if (error.empty()) error="DMA payload is not QWC aligned";
+        if (qwc && (payload&15u)) {
+            error="DMA payload is not QWC aligned";
+            state.busy=false; channel=state; return false;
+        }
+        if (device_sink) {
+            const uint64_t payload_bytes=uint64_t(qwc)*16u;
+            if (payload_bytes>kMaxDevicePayload-device_payload.size() ||
+                uint64_t(payload)+payload_bytes>0x100000000ULL) {
+                error="DMA device-chain payload exceeds safety limit";
+                state.busy=false; channel=state; return false;
+            }
+            const size_t old_size=device_payload.size();
+            device_payload.resize(old_size+static_cast<size_t>(payload_bytes));
+            if (payload_bytes && !bus.copy_from(payload,device_payload.data()+old_size,
+                                                static_cast<size_t>(payload_bytes))) {
+                error="DMA device-chain payload source is unmapped";
+                state.busy=false; channel=state; return false;
+            }
+            state.transferred_qwc+=qwc;
+        } else if (!copy_qwc(bus,payload,output,qwc,state,error)) {
             state.busy=false; channel=state; return false;
         }
         cursor=inline_data;
@@ -138,7 +158,11 @@ bool DmaController::start_chain(size_t id,uint32_t tag_address,uint32_t dst,
         state.irq=state.irq||irq;
 
         if (tag_id==0 || tag_id==7) {
-            state.madr=output; state.qwc=0; state.busy=false;
+            if (device_sink && !device_sink(device_payload,error)) {
+                state.busy=false; channel=state; return false;
+            }
+            state.madr=device_sink ? cursor : output;
+            state.qwc=0; state.busy=false;
             state.complete=true; channel=state; return true;
         }
         if (tag_id==2) cursor=tag_address_data;
