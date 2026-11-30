@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 namespace ps2 {
-struct GsVertex {uint16_t x=0,y=0;uint32_t z=0;uint8_t r=0,g=0,b=0,a=0;};
+struct GsVertex {uint16_t x=0,y=0,u=0,v=0;uint32_t z=0;uint8_t r=0,g=0,b=0,a=0;};
 class GraphicsSynthesizer {
 public:
  static constexpr size_t kVramSize=4u*1024u*1024u;
@@ -23,6 +23,7 @@ private:
  std::vector<uint8_t> vram_;
  std::vector<GsVertex> vertices_;
  uint8_t color_[4]{255,255,255,255};
+ uint16_t current_u_=0,current_v_=0;
  uint64_t gif_qwords_=0;
  uint64_t rasterized_pixels_=0;
 };
