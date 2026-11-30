@@ -144,7 +144,8 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
         case Op::Dsllv: c.gpr[d.rd] = c.gpr[d.rt] << (c.gpr[d.rs]&63); break;
         case Op::Dsrlv: c.gpr[d.rd] = c.gpr[d.rt] >> (c.gpr[d.rs]&63); break;
         case Op::Dsrav: c.gpr[d.rd] = static_cast<uint64_t>(static_cast<int64_t>(c.gpr[d.rt]) >> (c.gpr[d.rs]&63)); break;
-        case Op::Jr:
+        case Op::Jr: case Op::Jalr:
+            if(d.op==Op::Jalr)c.gpr[d.rd]=old_pc+8;
             schedules_branch = true; branch_target = static_cast<uint32_t>(c.gpr[d.rs]); break;
         case Op::J: case Op::Jal:
             if (d.op == Op::Jal) c.gpr[31] = old_pc + 8;
