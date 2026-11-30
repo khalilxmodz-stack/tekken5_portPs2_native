@@ -190,6 +190,8 @@ bool Ps2System::write_dma_register(size_t id,DmaRegister reg,uint32_t value,std:
       });
    }
   }else if(id==5 || id==6){
+   const bool expected_dir=id==5;
+   if(((value&1u)!=0)!=expected_dir){error="SIF chain DMA direction does not match SIF0/SIF1 endpoint";dma.finish_device_transfer(id,false,irq);return false;}
    channel.busy=false;
    uint64_t sif_transferred_qwc=0;
    ok=dma.start_chain(id,channel.tadr,0,memory,error,
