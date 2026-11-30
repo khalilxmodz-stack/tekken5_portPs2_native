@@ -89,6 +89,8 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
  }
  // Commit only after every section and relocation has validated.
  for(const auto&w:writes)if(!w.bytes.empty()&&!m.copy_to(w.address,w.bytes.data(),w.bytes.size())){e="IRX section destination is unmapped";return false;}
- info.entry=0;\n for(uint16_t si=0;si<shnum;si++)if(sh[si].type==2&&sh[si].entsize>=16&&sh[si].link<shnum){const Section&st=sh[si];const Section&strings=sh[st.link];for(uint32_t so=0;so+16<=st.size;so+=st.entsize){size_t p=st.offset+so;std::string n=str_at(b,strings,u32(b,p));uint16_t ndx=u16(b,p+14);if((n=="_start"||n=="module_start")&&ndx<shnum&&addresses[ndx]){info.entry=addresses[ndx]+u32(b,p+4);break;}}if(info.entry)break;}\n return true;
+ info.entry=0;
+ for(uint16_t si=0;si<shnum;si++)if(sh[si].type==2&&sh[si].entsize>=16&&sh[si].link<shnum){const Section&st=sh[si];const Section&strings=sh[st.link];for(uint32_t so=0;so+16<=st.size;so+=st.entsize){size_t p=st.offset+so;std::string n=str_at(b,strings,u32(b,p));uint16_t ndx=u16(b,p+14);if((n=="_start"||n=="module_start")&&ndx<shnum&&addresses[ndx]){info.entry=addresses[ndx]+u32(b,p+4);break;}}if(info.entry)break;}
+ return true;
 }
 }
