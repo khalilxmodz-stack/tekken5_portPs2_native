@@ -2,36 +2,45 @@
 
 Experimental PS2/Emotion Engine research project. The repository contains no proprietary game code, firmware, disc images, encryption keys, or game assets.
 
-## Current engineering milestone: EE execution core (0.3)
+## Current engineering milestone
 
-Implemented in the public source tree:
+Implemented source components include:
 
 - Android ARMv7 application shell and Storage Access Framework folder selection.
 - Native JNI bridge and top-level file inventory.
-- R5900/Emotion Engine instruction mnemonic identification (partial).
-- A testable EE interpreter subset with 64-bit GPR low-lane state, HI/LO storage, integer arithmetic/logical operations, signed and unsigned comparisons, shifts, branches/jumps, and a subset of byte/halfword/word/doubleword memory operations.
-- One-instruction branch/jump delay-slot handling.
+- EE/R5900 interpreter subset: integer arithmetic/logical operations, comparisons, shifts, branches/jumps, delay-slot handling, and selected byte/halfword/word/doubleword memory operations.
 - Explicit little-endian RAM access with alignment and bounds checks.
-- Host-side regression tests, executed by CI before the Android build.
+- PS2 memory windows for EE RAM, IOP RAM and scratchpad, plus cached/uncached EE RAM aliases.
+- ELF32 little-endian MIPS executable inspection and PT_LOAD segment loading, including BSS zero-fill.
+- IRX/ET_REL section-table inspection and structural validation. IRX relocation, import/export resolution, module startup and execution are not implemented.
+- IOP/R3000 interpreter subset with integer ALU, shifts, branches/jumps, architectural branch delay slots, and byte/halfword/word loads and stores.
+- Initial DMA normal/chain transfer and SIF packet-copy foundations.
+- Host-side regression tests executed by CI before the Android build.
 - Android ARMv7 debug APK build and artifact verification in GitHub Actions.
 
-## What this does NOT do yet
+## Important limitations
 
-This is **not a working Tekken 5 port**, emulator, recompilation pipeline, or game launcher. It does not load or execute commercial PS2 binaries. The current CPU core is only a small interpreter subset: it does not implement the EE's full 128-bit GPR/vector behavior, COP0/COP1/COP2, VU0/VU1, DMA, GIF, GS, IPU, SIF, IOP, BIOS/kernel services, ELF/IRX loading, or the full exception/interrupt model. The mnemonic decoder is also incomplete.
+This is **not a working Tekken 5 port**, complete PS2 emulator, full static recompilation pipeline, or game launcher. The Android app currently inventories folder entries; it does not parse an ISO or launch a game.
 
-The Android app currently inventories folder entries; it does not parse an ISO or launch a game.
+The EE is not complete: it still lacks full 128-bit GPR semantics, the full R5900 instruction set, COP0/COP1/COP2, TLB/exceptions/interrupts, VU0/VU1 execution, and the complete EE kernel and device model.
 
-## Roadmap toward the 50% engineering milestone
+The IOP is not complete: the current R3000 interpreter is a tested instruction subset, not a complete R3000A implementation. COP0, exceptions/interrupts, timers, DMA arbitration, SIF RPC services, module imports/exports, and IOP kernel services remain outstanding.
 
-1. Complete and validate a broader R5900 instruction set, including exception behavior and architectural edge cases.
-2. Add a memory map and checked bus/device interfaces rather than treating all addresses as one flat test buffer.
-3. Add PS2 ELF/IRX metadata parsing and a homebrew-only test loader.
-4. Implement the minimum EE system-control, interrupt, DMA, and SIF foundations.
-5. Add an IOP subsystem and a minimal Graphics Synthesizer command path.
-6. Add deterministic system-level tests and a native test harness before connecting any authorized game content.
+The ELF loader currently loads validated PT_LOAD segments from ELF32 MIPS executable images. It does not yet implement dynamic linking, relocations, overlays, ISO9660 extraction, or complete PS2-specific ELF conventions. IRX files can be inspected as relocatable ELF section tables, but cannot yet be relocated or started.
 
-The 50% target means these core platform subsystems and their tests are integrated; it does not mean Tekken 5 is already playable. Progress must be measured against that roadmap, not inferred from APK build success.
+DMA, SIF and GS are early foundations only; they do not constitute full hardware emulation.
+
+## Next engineering gates
+
+1. Complete EE architectural state, exceptions/interrupts, COP0 and remaining R5900/MMI instructions.
+2. Complete IOP R3000A, COP0, exception/interrupt handling, timers, kernel and module lifecycle.
+3. Implement MIPS IRX relocations, import/export linking and module startup.
+4. Harden ELF loading with PS2-specific fixtures, segment/entry validation, and transactional failure behavior.
+5. Integrate EE/IOP DMA and SIF timing and RPC semantics.
+6. Add deterministic system tests and only then connect user-supplied, authorized game content.
+
+A successful APK build validates the Android shell and compiled native code; it does not prove that a PS2 game boots or runs. The 50% target is an engineering milestone, not a playability claim.
 
 ## Build and tests
 
-GitHub Actions compiles and runs the host EE interpreter regression tests, then builds the Android ARMv7 debug APK. The APK is a research shell, not a playable game.
+GitHub Actions compiles and runs the host EE and PS2 subsystem regression tests, then builds the Android ARMv7 debug APK. The APK is a research shell, not a playable game.
