@@ -121,10 +121,11 @@ int main() {
     assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(4u<<11)|0x09u,ram,sizeof(ram),error));
     assert(c.gpr[4]==0x0000000300000003ULL&&c.gpr_hi[4]==0x0000000300000003ULL);
     c.gpr[1]=0xf0f0f0f0f0f0f0f0ULL;c.gpr_hi[1]=c.gpr[1];c.gpr[2]=0x0f0f0f0f0f0f0f0fULL;c.gpr_hi[2]=c.gpr[2];
-    for(unsigned fn=0x29;fn<=0x2c;++fn){c.pc+=4;assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|((fn-0x28u)<<11)|fn,ram,sizeof(ram),error));}
-    assert(c.gpr[1]==0xf0f0f0f0f0f0f0f0ULL);
-    assert(c.gpr[2]==0x0f0f0f0f0f0f0f0fULL);
-    assert(c.gpr[1]!=c.gpr[2]);
+    for(unsigned fn=0x29;fn<=0x2c;++fn){c.pc+=4;const unsigned rd=fn-0x29u+3u;assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(rd<<11)|fn,ram,sizeof(ram),error));}
+    assert(c.gpr[3]==0&&c.gpr_hi[3]==0);
+    assert(c.gpr[4]==0xffffffffffffffffULL&&c.gpr_hi[4]==0xffffffffffffffffULL);
+    assert(c.gpr[5]==0xffffffffffffffffULL&&c.gpr_hi[5]==0xffffffffffffffffULL);
+    assert(c.gpr[6]==0&&c.gpr_hi[6]==0);
 
     std::cout << "EE interpreter tests passed\n";
     return 0;
