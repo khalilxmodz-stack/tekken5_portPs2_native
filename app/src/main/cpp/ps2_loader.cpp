@@ -67,7 +67,9 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
   const Section&r=sh[ri];if(r.type!=9)continue;
   if(r.info>=shnum||r.link>=shnum||sh[r.info].size==0||sh[r.link].type!=2||r.entsize<8||r.size%r.entsize){e="invalid IRX relocation section";return false;}
   const Section&symtab=sh[r.link];if(symtab.entsize<16||symtab.size%symtab.entsize||symtab.link>=shnum||sh[symtab.link].type!=3){e="invalid IRX symbol table";return false;}
-  const Section&strtab=sh[symtab.link];std::map<uint32_t,std::vector<PendingHi>> pending;
+  const Section&strtab=sh[symtab.link];uint32_t gp=0;bool has_gp=false;
+  for(uint32_t so=0;so+16<=symtab.size;so+=symtab.entsize){size_t p=symtab.offset+so;std::string n=str_at(b,strtab,u32(b,p));uint16_t ndx=u16(b,p+14);if(n=="_gp"&&ndx<shnum&&addresses[ndx]){gp=addresses[ndx]+u32(b,p+4);has_gp=true;break;}}
+  std::map<uint32_t,std::vector<PendingHi>> pending;
   for(uint32_t ro=0;ro<r.size;ro+=r.entsize){
    const uint32_t off=u32(b,r.offset+ro),riinfo=u32(b,r.offset+ro+4),sym=riinfo>>8,type=riinfo&255;
    if(!range(writes[r.info].bytes.size(),off,4)){e="IRX relocation offset outside target section";return false;}
@@ -82,6 +84,9 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
    switch(type){
     case 0:break;
     case 1:put32(writes[r.info].bytes,off,uint32_t(int32_t(int16_t(A))+int32_t(S)));break;
+    case 7:{if(!has_gp){e="R_MIPS_GPREL16 requires a defined _gp symbol";return false;}int64_t value=int64_t(S)+int16_t(A&0xffffu)-int64_t(gp);if(value<-32768||value>32767){e="R_MIPS_GPREL16 overflow";return false;}put32(writes[r.info].bytes,off,(A&0xffff0000u)|(uint16_t(value)));break;}
+    case 10:{int64_t addend=int64_t(int16_t(A&0xffffu))*4;int64_t delta=int64_t(S)+addend-int64_t(P+4);if((delta&3)!=0||delta/4<-32768||delta/4>32767){e="R_MIPS_PC16 branch displacement overflow";return false;}put32(writes[r.info].bytes,off,(A&0xffff0000u)|uint16_t(delta/4));break;}
+    case 12:{if(!has_gp){e="R_MIPS_GPREL32 requires a defined _gp symbol";return false;}put32(writes[r.info].bytes,off,A+S-gp);break;}
     case 2:put32(writes[r.info].bytes,off,A+S);break;
     case 4:{uint32_t instr=A;uint32_t addend=(instr&0x03ffffffu)<<2;uint32_t target_addr=S+addend;if((target_addr&3)||((target_addr^ (P+4))&0xf0000000u)){e="R_MIPS_26 target is unaligned or outside jump region";return false;}put32(writes[r.info].bytes,off,(instr&0xfc000000u)|((target_addr>>2)&0x03ffffffu));break;}
     case 5:pending[sym].push_back({off,(A&0xffffu)<<16});break;
