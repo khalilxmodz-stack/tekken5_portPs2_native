@@ -17,8 +17,10 @@ struct CpuState {
 };
 
 enum class Op {
-    Nop, Addiu, Addu, Subu, And, Or, Xor, Slt, Sltu,
-    Lui, Ori, Andi, Sll, Srl, Jr, J, Jal, Beq, Bne,
+    Nop, Addi, Addiu, Addu, Subu, And, Or, Xor, Nor, Slt, Sltu, Slti, Sltiu, Xori,
+    Lui, Ori, Andi, Sll, Srl, Sra, Sllv, Srlv, Srav, Jr, Jalr, J, Jal,
+    Beq, Bne, Blez, Bgtz, Bltz, Bgez, Bltzal, Bgezal,
+    Mfhi, Mthi, Mflo, Mtlo, Mult, Multu, Div, Divu,
     Daddiu, Daddu, Dsubu, Dsll, Dsrl, Dsra, Dsllv, Dsrlv, Dsrav,
     Lb, Lbu, Lh, Lhu, Lw, Lwu, Ld, Sb, Sh, Sw, Sd,
     Unknown
