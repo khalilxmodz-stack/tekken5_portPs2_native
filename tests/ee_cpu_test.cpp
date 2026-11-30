@@ -47,8 +47,14 @@ int main() {
     assert(step(c, i(0x09, 0, 8, 9), ram, sizeof(ram), error));
     assert(c.gpr[8] == 9 && c.pc == 32 && !c.delay_pending);
 
+    // KSEG0 cached aliases translate to physical EE RAM.
+    ram[16] = 0x78; ram[17] = 0x56; ram[18] = 0x34; ram[19] = 0x12;
+    c.pc = 36; c.gpr[1] = 0x80000010ULL;
+    assert(step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
+    assert(c.gpr[9] == 0x12345678ULL);
+
     // Out-of-range access fails without advancing the program counter.
-    c.pc = 36;
+    c.pc = 40;
     c.gpr[1] = 63;
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
     assert(c.pc == 40 && !error.empty());
