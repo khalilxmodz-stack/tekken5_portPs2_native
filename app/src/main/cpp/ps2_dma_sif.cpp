@@ -215,4 +215,42 @@ bool SifBridge::process_one(MemoryBus& memory,SifPacket& processed,std::string& 
     if (!receive(processed)) { error="SIF queue is empty"; return false; }
     return transfer(processed,memory,error);
 }
+
+bool SifBridge::process_chain_payload(const std::vector<uint8_t>& payload,MemoryBus& memory,
+                                      bool ee_to_iop,uint64_t& transferred_qwc,
+                                      std::string& error) {
+    if(payload.empty() || (payload.size()%16u)!=0u) {
+        error="SIF chain must contain one or more 16-byte descriptors";
+        return false;
+    }
+    if(payload.size()>kQueueCapacity*16u) {
+        error="SIF chain descriptor count exceeds queue capacity";
+        return false;
+    }
+    uint64_t total_qwc=0;
+    for(size_t offset=0;offset<payload.size();offset+=16u) {
+        const uint32_t command=load32(payload.data()+offset);
+        const uint32_t size=load32(payload.data()+offset+4u);
+        const uint32_t source=load32(payload.data()+offset+8u);
+        const uint32_t destination=load32(payload.data()+offset+12u);
+        if(size>kMaxTransferBytes) {
+            error="SIF chain descriptor exceeds transfer limit";
+            return false;
+        }
+        const auto ee_address=[](uint32_t a){return a<MemoryBus::kEeRamSize ||
+            (a>=0x80000000u && a<0x82000000u) || (a>=0xa0000000u && a<0xa2000000u);};
+        const auto iop_address=[](uint32_t a){return (a>=0x1c000000u &&
+            uint64_t(a)+1u<=0x1c000000ULL+MemoryBus::kIopRamSize) || a<MemoryBus::kIopRamSize;};
+        if(ee_to_iop ? (!ee_address(source)||!iop_address(destination))
+                     : (!iop_address(source)||!ee_address(destination))) {
+            error="SIF chain descriptor addresses do not match channel direction";
+            return false;
+        }
+        SifPacket packet{command,size,source,destination};
+        if(!transfer(packet,memory,error)) return false;
+        total_qwc+=(uint64_t(size)+15u)/16u;
+    }
+    transferred_qwc+=total_qwc;
+    return true;
+}
 }
