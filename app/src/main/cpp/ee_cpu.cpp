@@ -37,62 +37,52 @@ void write_le(uint8_t* p, size_t width, uint64_t value) {
 
 Decoded decode(uint32_t w) {
     Decoded d;
-    const uint32_t opcode = w >> 26;
-    const uint32_t fn = w & 63;
-    d.rs = (w >> 21) & 31;
-    d.rt = (w >> 16) & 31;
-    d.rd = (w >> 11) & 31;
-    d.shamt = (w >> 6) & 31;
-    d.imm = static_cast<uint16_t>(w);
-    d.target = w & 0x03ffffffu;
+    const uint32_t opcode = w >> 26, fn = w & 63;
+    d.rs = (w >> 21) & 31; d.rt = (w >> 16) & 31;
+    d.rd = (w >> 11) & 31; d.shamt = (w >> 6) & 31;
+    d.imm = static_cast<uint16_t>(w); d.target = w & 0x03ffffffu;
     if (w == 0) { d.op = Op::Nop; return d; }
-
     if (opcode == 0) {
         switch (fn) {
-            case 0x00: d.op = Op::Sll; break;
-            case 0x02: d.op = Op::Srl; break;
-            case 0x08: d.op = Op::Jr; break;
-            case 0x21: d.op = Op::Addu; break;
-            case 0x23: d.op = Op::Subu; break;
-            case 0x24: d.op = Op::And; break;
-            case 0x25: d.op = Op::Or; break;
-            case 0x26: d.op = Op::Xor; break;
-            case 0x2a: d.op = Op::Slt; break;
-            case 0x2b: d.op = Op::Sltu; break;
-            case 0x2c: d.op = Op::Daddu; break;
-            case 0x2e: d.op = Op::Dsubu; break;
-            case 0x38: d.op = Op::Dsll; break;
-            case 0x3a: d.op = Op::Dsrl; break;\n            case 0x3b: d.op = Op::Dsra; break;\n            case 0x14: d.op = Op::Dsllv; break;\n            case 0x16: d.op = Op::Dsrlv; break;\n            case 0x17: d.op = Op::Dsrav; break;
+            case 0x00: d.op=Op::Sll; break; case 0x02: d.op=Op::Srl; break;
+            case 0x03: d.op=Op::Sra; break; case 0x04: d.op=Op::Sllv; break;
+            case 0x06: d.op=Op::Srlv; break; case 0x07: d.op=Op::Srav; break;
+            case 0x08: d.op=Op::Jr; break; case 0x09: d.op=Op::Jalr; break;
+            case 0x10: d.op=Op::Mfhi; break; case 0x11: d.op=Op::Mthi; break;
+            case 0x12: d.op=Op::Mflo; break; case 0x13: d.op=Op::Mtlo; break;
+            case 0x14: d.op=Op::Dsllv; break; case 0x16: d.op=Op::Dsrlv; break;
+            case 0x17: d.op=Op::Dsrav; break; case 0x18: d.op=Op::Mult; break;
+            case 0x19: d.op=Op::Multu; break; case 0x1a: d.op=Op::Div; break;
+            case 0x1b: d.op=Op::Divu; break; case 0x21: d.op=Op::Addu; break;
+            case 0x23: d.op=Op::Subu; break; case 0x24: d.op=Op::And; break;
+            case 0x25: d.op=Op::Or; break; case 0x26: d.op=Op::Xor; break;
+            case 0x27: d.op=Op::Nor; break; case 0x2a: d.op=Op::Slt; break;
+            case 0x2b: d.op=Op::Sltu; break; case 0x2c: d.op=Op::Daddu; break;
+            case 0x2e: d.op=Op::Dsubu; break; case 0x38: d.op=Op::Dsll; break;
+            case 0x3a: d.op=Op::Dsrl; break; case 0x3b: d.op=Op::Dsra; break;
             default: break;
         }
     } else {
         switch (opcode) {
-            case 0x02: d.op = Op::J; break;
-            case 0x03: d.op = Op::Jal; break;
-            case 0x04: d.op = Op::Beq; break;
-            case 0x05: d.op = Op::Bne; break;
-            case 0x08: case 0x09: d.op = Op::Addiu; break;
-            case 0x0c: d.op = Op::Andi; break;
-            case 0x0d: d.op = Op::Ori; break;
-            case 0x0f: d.op = Op::Lui; break;
-            case 0x19: d.op = Op::Daddiu; break;
-            case 0x20: d.op = Op::Lb; break;
-            case 0x21: d.op = Op::Lh; break;
-            case 0x23: d.op = Op::Lw; break;
-            case 0x24: d.op = Op::Lbu; break;
-            case 0x25: d.op = Op::Lhu; break;
-            case 0x27: d.op = Op::Lwu; break;
-            case 0x37: d.op = Op::Ld; break;
-            case 0x28: d.op = Op::Sb; break;
-            case 0x29: d.op = Op::Sh; break;
-            case 0x2b: d.op = Op::Sw; break;
-            case 0x3f: d.op = Op::Sd; break;
-            default: break;
+            case 0x01: d.op=d.rt==0?Op::Bltz:d.rt==1?Op::Bgez:d.rt==16?Op::Bltzal:d.rt==17?Op::Bgezal:Op::Unknown; break;
+            case 0x02: d.op=Op::J; break; case 0x03: d.op=Op::Jal; break;
+            case 0x04: d.op=Op::Beq; break; case 0x05: d.op=Op::Bne; break;
+            case 0x06: d.op=Op::Blez; break; case 0x07: d.op=Op::Bgtz; break;
+            case 0x08: d.op=Op::Addi; break; case 0x09: d.op=Op::Addiu; break;
+            case 0x0a: d.op=Op::Slti; break; case 0x0b: d.op=Op::Sltiu; break;
+            case 0x0c: d.op=Op::Andi; break; case 0x0d: d.op=Op::Ori; break;
+            case 0x0e: d.op=Op::Xori; break; case 0x0f: d.op=Op::Lui; break;
+            case 0x19: d.op=Op::Daddiu; break;
+            case 0x20: d.op=Op::Lb; break; case 0x21: d.op=Op::Lh; break;
+            case 0x23: d.op=Op::Lw; break; case 0x24: d.op=Op::Lbu; break;
+            case 0x25: d.op=Op::Lhu; break; case 0x27: d.op=Op::Lwu; break;
+            case 0x37: d.op=Op::Ld; break; case 0x28: d.op=Op::Sb; break;
+            case 0x29: d.op=Op::Sh; break; case 0x2b: d.op=Op::Sw; break;
+            case 0x3f: d.op=Op::Sd; break; default: break;
         }
     }
     return d;
 }
-
 bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
           std::string& error) {
     if (c.halted) return false;
@@ -161,12 +151,15 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
             schedules_branch = true;
             branch_target = ((old_pc + 4) & 0xf0000000u) | (d.target << 2);
             break;
-        case Op::Beq: case Op::Bne: {
-            const bool equal = c.gpr[d.rs] == c.gpr[d.rt];
-            if ((d.op == Op::Beq && equal) || (d.op == Op::Bne && !equal)) {
-                schedules_branch = true;
-                branch_target = static_cast<uint32_t>(old_pc + 4 + signed_imm * 4);
-            }
+        case Op::Beq: case Op::Bne: case Op::Blez: case Op::Bgtz:
+        case Op::Bltz: case Op::Bgez: case Op::Bltzal: case Op::Bgezal: {
+            const bool equal=c.gpr[d.rs]==c.gpr[d.rt];
+            const int64_t value=static_cast<int64_t>(c.gpr[d.rs]);
+            const bool take=d.op==Op::Beq?equal:d.op==Op::Bne?!equal:
+                d.op==Op::Blez?value<=0:d.op==Op::Bgtz?value>0:
+                (d.op==Op::Bltz||d.op==Op::Bltzal)?value<0:value>=0;
+            if(take){if(d.op==Op::Bltzal||d.op==Op::Bgezal)c.gpr[31]=old_pc+8;
+                schedules_branch=true;branch_target=static_cast<uint32_t>(old_pc+4+signed_imm*4);}
             break;
         }
         case Op::Lb: case Op::Lbu: case Op::Lh: case Op::Lhu:
