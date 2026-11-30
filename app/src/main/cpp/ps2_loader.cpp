@@ -25,7 +25,8 @@ bool inspect_elf_irx(const std::vector<uint8_t>& b,ImageInfo& out,std::string& e
  if(out.segments.empty()){e="ELF has no PT_LOAD segments";return false;}return true;
 }
 bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std::string& e){
- if(!inspect_elf_irx(b,info,e)) return false;\n if(info.is_irx){e="IRX relocations and module imports are not implemented; module inspected only";return false;}
+ if(!inspect_elf_irx(b,info,e)) return false;
+ if(info.is_irx){e="IRX relocations and module imports are not implemented; module inspected only";return false;}
  for(const auto&s:info.segments){uint32_t off=0; // Re-read p_offset by matching program-header order.
    const uint32_t phoff=u32(b,28);const uint16_t ents=u16(b,42),num=u16(b,44);bool found=false;
    for(uint16_t i=0;i<num;i++){size_t p=phoff+size_t(i)*ents;if(u32(b,p)==1&&u32(b,p+8)==s.address&&u32(b,p+16)==s.file_size&&u32(b,p+20)==s.memory_size){off=u32(b,p+4);found=true;break;}}
