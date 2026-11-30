@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -30,7 +31,8 @@ public:
     // Executes the PS2 DMAtag ID flow: REFE, CNT, NEXT, REF, REFS,
     // CALL, RET and END. Payload is copied in 16-byte QWC units.
     bool start_chain(size_t channel, uint32_t tag_address, uint32_t destination,
-                     MemoryBus& bus, std::string& error);
+                     MemoryBus& bus, std::string& error,
+                     const std::function<bool(const std::vector<uint8_t>&,std::string&)>& device_sink = {});
 private:
     std::array<DmaChannel,kChannels> channels_{};
 };
