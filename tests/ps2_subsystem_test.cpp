@@ -39,7 +39,7 @@ int main(){
 
  // GIF packed-mode tag followed by one RGBAQ qword.
  GraphicsSynthesizer gs;uint8_t gif[32]{};uint64_t tag=1ULL|(1ULL<<15)|(1ULL<<60);
- for(int i=0;i<8;i++)gif[i]=uint8_t(tag>>(8*i));gif[8]=1;
+ for(int i=0;i<8;i++){gif[i]=uint8_t(tag>>(8*i));}\n gif[8]=1;
  const uint64_t color=0x44332211ULL;for(int i=0;i<8;i++)gif[16+i]=uint8_t(color>>(8*i));
  assert(gs.consume_gif(gif,sizeof(gif),error));assert(gs.register_value(1)==color&&gs.gif_qwords()==2);
 
