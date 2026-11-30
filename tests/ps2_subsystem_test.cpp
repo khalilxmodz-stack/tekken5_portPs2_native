@@ -52,7 +52,7 @@ int main(){
  // PACKED A+D takes the destination GS register from the high 64 bits.
  uint8_t ad[32]{};uint64_t adtag=1ULL|(1ULL<<15)|(1ULL<<60);
  for(int i=0;i<8;i++)ad[i]=uint8_t(adtag>>(8*i));
- ad[8]=uint8_t(color);ad[9]=uint8_t(color>>8);ad[10]=uint8_t(color>>16);ad[11]=uint8_t(color>>24);ad[24]=1;
+ ad[8]=0x0e;for(int i=0;i<8;i++)ad[16+i]=uint8_t(color>>(8*i));ad[24]=1;
  assert(gs.consume_gif(ad,sizeof(ad),error));assert(gs.register_value(1)==color);
  // IMAGE mode consumes exactly NLOOP qwords, not one qword per loop body.
  uint8_t image_gif[32]{};uint64_t image_tag=1ULL|(1ULL<<15)|(2ULL<<58);
