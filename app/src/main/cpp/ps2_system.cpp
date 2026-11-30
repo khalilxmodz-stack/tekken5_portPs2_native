@@ -67,6 +67,8 @@ bool Ps2System::step_iop(std::string&e){
    case 0x19:{uint64_t product=uint64_t(a)*uint64_t(b);iop_cpu.lo=uint32_t(product);iop_cpu.hi=uint32_t(product>>32);break;}
    case 0x1a:{int32_t x=int32_t(a),y=int32_t(b);if(y==0){iop_cpu.lo=x>=0?0xffffffffu:1u;iop_cpu.hi=uint32_t(x);}else if(x==std::numeric_limits<int32_t>::min()&&y==-1){iop_cpu.lo=uint32_t(x);iop_cpu.hi=0;}else{iop_cpu.lo=uint32_t(x/y);iop_cpu.hi=uint32_t(x%y);}break;}
    case 0x1b:if(b==0){iop_cpu.lo=0xffffffffu;iop_cpu.hi=a;}else{iop_cpu.lo=a/b;iop_cpu.hi=a%b;}break;
+   case 0x20:{const int64_t sum=int64_t(int32_t(a))+int64_t(int32_t(b));if(sum>INT32_MAX||sum<INT32_MIN){raise_exception(12);return true;}iop_cpu.gpr[rd]=uint32_t(int32_t(sum));break;}
+   case 0x22:{const int64_t difference=int64_t(int32_t(a))-int64_t(int32_t(b));if(difference>INT32_MAX||difference<INT32_MIN){raise_exception(12);return true;}iop_cpu.gpr[rd]=uint32_t(int32_t(difference));break;}
    case 0x21:iop_cpu.gpr[rd]=a+b;break;
    case 0x23:iop_cpu.gpr[rd]=a-b;break;
    case 0x24:iop_cpu.gpr[rd]=a&b;break;
@@ -93,7 +95,7 @@ bool Ps2System::step_iop(std::string&e){
   bool take=op==0x04?a==b:op==0x05?a!=b:op==0x06?int32_t(a)<=0:int32_t(a)>0;
   if(take){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}break;
  }
- case 0x08:iop_cpu.gpr[rt]=a+uint32_t(simm);break;
+ case 0x08:{const int64_t sum=int64_t(int32_t(a))+int64_t(simm);if(sum>INT32_MAX||sum<INT32_MIN){raise_exception(12);return true;}iop_cpu.gpr[rt]=uint32_t(int32_t(sum));break;}
  case 0x09:iop_cpu.gpr[rt]=a+uint32_t(simm);break;
  case 0x0a:iop_cpu.gpr[rt]=int32_t(a)<simm;break;
  case 0x0b:iop_cpu.gpr[rt]=a<uint32_t(simm);break;
