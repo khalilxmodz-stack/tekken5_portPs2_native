@@ -5,6 +5,12 @@ bool Ps2System::load_elf(const std::vector<uint8_t>&image,ImageInfo&info,std::st
  if(!load_elf_irx(image,memory,info,e))return false;
  ee_cpu.pc=info.entry;ee_cpu.halted=false;return true;
 }
+bool Ps2System::load_irx(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e,const ImportResolver&resolver){
+ if(!load_elf_irx(image,memory,info,e,resolver))return false;
+ if(!info.is_irx){e="requested IRX load for an executable ELF image";return false;}
+ if(info.entry<0x1c000000u||uint64_t(info.entry)>=0x1c000000ULL+MemoryBus::kIopRamSize){e="IRX module has no valid module_start/_start entry";return false;}
+ iop_cpu=IopState{};iop_cpu.pc=info.entry-0x1c000000u;return true;
+}
 bool Ps2System::step_ee(std::string&e){
  uint32_t instruction=0;
  if(!memory.read32(ee_cpu.pc,instruction)){e=memory.last_error();return false;}
