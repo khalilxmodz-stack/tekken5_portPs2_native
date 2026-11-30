@@ -121,6 +121,21 @@ int main(){
  assert(system.iop_cpu.cop0[14]==36u&&((system.iop_cpu.cop0[13]>>2)&31u)==8u);
  assert(system.memory.write32(0x1c000080,(0x10u<<26)|(2u<<16)|(14u<<11)));
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[2]==36u&&system.iop_cpu.pc==0x80000084u);
+ // R3000A little-endian unaligned word merge operations.
+ assert(system.memory.write32(0x1c000200,0xaabbccddu));
+ system.iop_cpu.gpr[1]=0x200;system.iop_cpu.gpr[10]=0x11223344u;
+ system.iop_cpu.pc=0x100;
+ assert(system.memory.write32(0x1c000100,(0x22u<<26)|(1u<<21)|(10u<<16)));
+ assert(system.step_iop(error));assert(system.iop_cpu.gpr[10]==0xdd223344u);
+ system.iop_cpu.gpr[10]=0x11223344u;system.iop_cpu.pc=0x104;
+ assert(system.memory.write32(0x1c000104,(0x26u<<26)|(1u<<21)|(10u<<16)|3u));
+ assert(system.step_iop(error));assert(system.iop_cpu.gpr[10]==0x112233aau);
+ system.iop_cpu.gpr[10]=0x11223344u;system.iop_cpu.pc=0x108;
+ assert(system.memory.write32(0x1c000108,(0x2au<<26)|(1u<<21)|(10u<<16)));
+ assert(system.step_iop(error));assert(system.memory.read32(0x1c000200,relocated)&&relocated==0xaabbcc11u);
+ assert(system.memory.write32(0x1c000200,0xaabbccddu));system.iop_cpu.pc=0x10c;
+ assert(system.memory.write32(0x1c00010c,(0x2eu<<26)|(1u<<21)|(10u<<16)|3u));
+ assert(system.step_iop(error));assert(system.memory.read32(0x1c000200,relocated)&&relocated==0x44bbccddu);
 
  std::cout << "PS2 subsystem tests passed" << std::endl;
 }
