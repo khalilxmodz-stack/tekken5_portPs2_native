@@ -1,11 +1,187 @@
 #include "ee_cpu.h"
+
+#include <limits>
+
 namespace ps2 { namespace ee {
-static uint32_t reg(uint32_t w,unsigned n){return (w>>(n*5))&31u;}
-Decoded decode(uint32_t w){Decoded d; const uint32_t op=w>>26, fn=w&63;
- d.rs=(w>>21)&31; d.rt=(w>>16)&31; d.rd=(w>>11)&31; d.shamt=(w>>6)&31; d.imm=w&65535; d.target=w&0x03ffffff;
- if(w==0){d.op=Op::Nop;return d;}
- if(op==0){switch(fn){case 8:d.op=Op::Jr;break;case 0:d.op=Op::Sll;break;case 2:d.op=Op::Srl;break;case 33:d.op=Op::Addu;break;case 35:d.op=Op::Subu;break;case 36:d.op=Op::And;break;case 37:d.op=Op::Or;break;case 38:d.op=Op::Xor;break;case 42:d.op=Op::Slt;break;default:break;}}
- else switch(op){case 9:d.op=Op::Addiu;break;case 13:d.op=Op::Ori;break;case 12:d.op=Op::Andi;break;case 15:d.op=Op::Lui;break;case 2:d.op=Op::J;break;case 3:d.op=Op::Jal;break;case 4:d.op=Op::Beq;break;case 5:d.op=Op::Bne;break;case 35:d.op=Op::Lw;break;case 43:d.op=Op::Sw;break;default:break;}return d;}
-bool step(CpuState& c,uint32_t w,uint8_t* m,size_t n,std::string& e){if(c.halted)return false; auto d=decode(w);uint32_t next=c.pc+4; int32_t si=(int16_t)d.imm; uint32_t addr=c.gpr[d.rs]+si;
- switch(d.op){case Op::Nop:break;case Op::Addiu:c.gpr[d.rt]=c.gpr[d.rs]+si;break;case Op::Ori:c.gpr[d.rt]=c.gpr[d.rs]|d.imm;break;case Op::Andi:c.gpr[d.rt]=c.gpr[d.rs]&d.imm;break;case Op::Lui:c.gpr[d.rt]=uint32_t(d.imm)<<16;break;case Op::Addu:c.gpr[d.rd]=c.gpr[d.rs]+c.gpr[d.rt];break;case Op::Subu:c.gpr[d.rd]=c.gpr[d.rs]-c.gpr[d.rt];break;case Op::And:c.gpr[d.rd]=c.gpr[d.rs]&c.gpr[d.rt];break;case Op::Or:c.gpr[d.rd]=c.gpr[d.rs]|c.gpr[d.rt];break;case Op::Xor:c.gpr[d.rd]=c.gpr[d.rs]^c.gpr[d.rt];break;case Op::Slt:c.gpr[d.rd]=(int32_t(c.gpr[d.rs])<int32_t(c.gpr[d.rt]));break;case Op::Sll:c.gpr[d.rd]=c.gpr[d.rt]<<d.shamt;break;case Op::Srl:c.gpr[d.rd]=c.gpr[d.rt]>>d.shamt;break;case Op::Jr:next=c.gpr[d.rs];break;case Op::J:next=((c.pc+4)&0xf0000000)|(d.target<<2);break;case Op::Jal:c.gpr[31]=c.pc+8;next=((c.pc+4)&0xf0000000)|(d.target<<2);break;case Op::Beq:if(c.gpr[d.rs]==c.gpr[d.rt])next=c.pc+4+(si<<2);break;case Op::Bne:if(c.gpr[d.rs]!=c.gpr[d.rt])next=c.pc+4+(si<<2);break;case Op::Lw:case Op::Sw:if(!m||addr>n||n-addr<4||(addr&3)){e="unaligned or out-of-bounds EE memory access";return false;} if(d.op==Op::Lw){uint32_t v;__builtin_memcpy(&v,m+addr,4);c.gpr[d.rt]=v;}else __builtin_memcpy(m+addr,&c.gpr[d.rt],4);break;default:e="unsupported EE instruction";return false;}c.gpr[0]=0;c.pc=next;return true;}
-}}
+namespace {
+uint64_t sign_extend(uint64_t value, unsigned bits) {
+    const uint64_t sign = uint64_t{1} << (bits - 1);
+    const uint64_t mask = (uint64_t{1} << bits) - 1;
+    value &= mask;
+    return (value ^ sign) - sign;
+}
+
+bool memory_range(uint32_t address, size_t width, size_t size,
+                  uint8_t* memory, std::string& error) {
+    if (!memory || (address % width) != 0 ||
+        static_cast<uint64_t>(address) + width > size) {
+        error = "unaligned or out-of-bounds EE memory access";
+        return false;
+    }
+    return true;
+}
+
+uint64_t read_le(const uint8_t* p, size_t width) {
+    uint64_t value = 0;
+    for (size_t i = 0; i < width; ++i)
+        value |= uint64_t(p[i]) << (i * 8);
+    return value;
+}
+void write_le(uint8_t* p, size_t width, uint64_t value) {
+    for (size_t i = 0; i < width; ++i)
+        p[i] = static_cast<uint8_t>(value >> (i * 8));
+}
+}
+
+Decoded decode(uint32_t w) {
+    Decoded d;
+    const uint32_t opcode = w >> 26;
+    const uint32_t fn = w & 63;
+    d.rs = (w >> 21) & 31;
+    d.rt = (w >> 16) & 31;
+    d.rd = (w >> 11) & 31;
+    d.shamt = (w >> 6) & 31;
+    d.imm = static_cast<uint16_t>(w);
+    d.target = w & 0x03ffffffu;
+    if (w == 0) { d.op = Op::Nop; return d; }
+
+    if (opcode == 0) {
+        switch (fn) {
+            case 0x00: d.op = Op::Sll; break;
+            case 0x02: d.op = Op::Srl; break;
+            case 0x08: d.op = Op::Jr; break;
+            case 0x21: d.op = Op::Addu; break;
+            case 0x23: d.op = Op::Subu; break;
+            case 0x24: d.op = Op::And; break;
+            case 0x25: d.op = Op::Or; break;
+            case 0x26: d.op = Op::Xor; break;
+            case 0x2a: d.op = Op::Slt; break;
+            case 0x2b: d.op = Op::Sltu; break;
+            case 0x2c: d.op = Op::Daddu; break;
+            case 0x2e: d.op = Op::Dsubu; break;
+            case 0x38: d.op = Op::Dsll; break;
+            case 0x3a: d.op = Op::Dsrl; break;
+            default: break;
+        }
+    } else {
+        switch (opcode) {
+            case 0x02: d.op = Op::J; break;
+            case 0x03: d.op = Op::Jal; break;
+            case 0x04: d.op = Op::Beq; break;
+            case 0x05: d.op = Op::Bne; break;
+            case 0x08: case 0x09: d.op = Op::Addiu; break;
+            case 0x0c: d.op = Op::Andi; break;
+            case 0x0d: d.op = Op::Ori; break;
+            case 0x0f: d.op = Op::Lui; break;
+            case 0x18: case 0x19: d.op = Op::Daddiu; break;
+            case 0x20: d.op = Op::Lb; break;
+            case 0x21: d.op = Op::Lh; break;
+            case 0x23: d.op = Op::Lw; break;
+            case 0x24: d.op = Op::Lbu; break;
+            case 0x25: d.op = Op::Lhu; break;
+            case 0x27: d.op = Op::Lwu; break;
+            case 0x1f: if (((w >> 6) & 0x7ff) == 0x03a) d.op = Op::Ld; break;
+            case 0x28: d.op = Op::Sb; break;
+            case 0x29: d.op = Op::Sh; break;
+            case 0x2b: d.op = Op::Sw; break;
+            case 0x3f: d.op = Op::Sd; break;
+            default: break;
+        }
+    }
+    return d;
+}
+
+bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
+          std::string& error) {
+    if (c.halted) return false;
+    const Decoded d = decode(word);
+    if (d.op == Op::Unknown) {
+        error = "unsupported EE instruction";
+        return false;
+    }
+
+    const uint32_t old_pc = c.pc;
+    const bool completing_delay = c.delay_pending;
+    const uint32_t delayed_target = c.delayed_target;
+    uint32_t next_pc = old_pc + 4;
+    const int64_t signed_imm = static_cast<int16_t>(d.imm);
+    const uint32_t address = static_cast<uint32_t>(c.gpr[d.rs] + signed_imm);
+    bool schedules_branch = false;
+    uint32_t branch_target = 0;
+
+    switch (d.op) {
+        case Op::Nop: break;
+        case Op::Addiu: c.gpr[d.rt] = c.gpr[d.rs] + signed_imm; break;
+        case Op::Daddiu: c.gpr[d.rt] = c.gpr[d.rs] + signed_imm; break;
+        case Op::Addu: c.gpr[d.rd] = static_cast<uint32_t>(c.gpr[d.rs] + c.gpr[d.rt]); break;
+        case Op::Subu: c.gpr[d.rd] = static_cast<uint32_t>(c.gpr[d.rs] - c.gpr[d.rt]); break;
+        case Op::Daddu: c.gpr[d.rd] = c.gpr[d.rs] + c.gpr[d.rt]; break;
+        case Op::Dsubu: c.gpr[d.rd] = c.gpr[d.rs] - c.gpr[d.rt]; break;
+        case Op::And: c.gpr[d.rd] = c.gpr[d.rs] & c.gpr[d.rt]; break;
+        case Op::Or: c.gpr[d.rd] = c.gpr[d.rs] | c.gpr[d.rt]; break;
+        case Op::Xor: c.gpr[d.rd] = c.gpr[d.rs] ^ c.gpr[d.rt]; break;
+        case Op::Slt: c.gpr[d.rd] = static_cast<int64_t>(c.gpr[d.rs]) < static_cast<int64_t>(c.gpr[d.rt]); break;
+        case Op::Sltu: c.gpr[d.rd] = c.gpr[d.rs] < c.gpr[d.rt]; break;
+        case Op::Lui: c.gpr[d.rt] = static_cast<uint64_t>(static_cast<int64_t>(static_cast<int16_t>(d.imm)) << 16); break;
+        case Op::Ori: c.gpr[d.rt] = c.gpr[d.rs] | d.imm; break;
+        case Op::Andi: c.gpr[d.rt] = c.gpr[d.rs] & d.imm; break;
+        case Op::Sll: c.gpr[d.rd] = static_cast<uint32_t>(c.gpr[d.rt]) << d.shamt; break;
+        case Op::Srl: c.gpr[d.rd] = static_cast<uint32_t>(c.gpr[d.rt]) >> d.shamt; break;
+        case Op::Dsll: c.gpr[d.rd] = c.gpr[d.rt] << d.shamt; break;
+        case Op::Dsrl: c.gpr[d.rd] = c.gpr[d.rt] >> d.shamt; break;
+        case Op::Jr:
+            schedules_branch = true; branch_target = static_cast<uint32_t>(c.gpr[d.rs]); break;
+        case Op::J: case Op::Jal:
+            if (d.op == Op::Jal) c.gpr[31] = old_pc + 8;
+            schedules_branch = true;
+            branch_target = ((old_pc + 4) & 0xf0000000u) | (d.target << 2);
+            break;
+        case Op::Beq: case Op::Bne: {
+            const bool equal = c.gpr[d.rs] == c.gpr[d.rt];
+            if ((d.op == Op::Beq && equal) || (d.op == Op::Bne && !equal)) {
+                schedules_branch = true;
+                branch_target = static_cast<uint32_t>(old_pc + 4 + signed_imm * 4);
+            }
+            break;
+        }
+        case Op::Lb: case Op::Lbu: case Op::Lh: case Op::Lhu:
+        case Op::Lw: case Op::Lwu: case Op::Ld:
+        case Op::Sb: case Op::Sh: case Op::Sw: case Op::Sd: {
+            const size_t width = (d.op == Op::Lb || d.op == Op::Lbu || d.op == Op::Sb) ? 1 :
+                (d.op == Op::Lh || d.op == Op::Lhu || d.op == Op::Sh) ? 2 :
+                (d.op == Op::Ld || d.op == Op::Sd) ? 8 : 4;
+            if (!memory_range(address, width, memory_size, memory, error)) return false;
+            if (d.op == Op::Sb || d.op == Op::Sh || d.op == Op::Sw || d.op == Op::Sd) {
+                write_le(memory + address, width, c.gpr[d.rt]);
+            } else {
+                uint64_t value = read_le(memory + address, width);
+                if (d.op == Op::Lb) value = sign_extend(value, 8);
+                if (d.op == Op::Lh) value = sign_extend(value, 16);
+                if (d.op == Op::Lw) value = sign_extend(value, 32);
+                c.gpr[d.rt] = value;
+            }
+            break;
+        }
+        case Op::Unknown: error = "unsupported EE instruction"; return false;
+    }
+
+    c.gpr[0] = 0;
+    c.delay_pending = false;
+    if (completing_delay) {
+        // A control transfer in another transfer's delay slot is architecturally
+        // undefined on this simplified execution tier; do not silently mis-run it.
+        if (schedules_branch) {
+            error = "control transfer in a branch delay slot is unsupported";
+            return false;
+        }
+        c.pc = delayed_target;
+    } else if (schedules_branch) {
+        c.delay_pending = true;
+        c.delayed_target = branch_target;
+        c.pc = next_pc;
+    } else {
+        c.pc = next_pc;
+    }
+    return true;
+}
+}} // namespace ps2::ee
