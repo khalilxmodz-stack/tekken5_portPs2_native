@@ -15,12 +15,15 @@ public:
  const std::vector<GsVertex>& vertices()const{return vertices_;}
  const std::vector<uint8_t>& vram()const{return vram_;}
  uint64_t gif_qwords()const{return gif_qwords_;}
+ uint64_t rasterized_pixels()const{return rasterized_pixels_;}
 private:
  void write_register(uint8_t address,uint64_t value);
+ void rasterize_last_triangle();
  std::array<uint64_t,128> regs_{};
  std::vector<uint8_t> vram_;
  std::vector<GsVertex> vertices_;
  uint8_t color_[4]{255,255,255,255};
  uint64_t gif_qwords_=0;
+ uint64_t rasterized_pixels_=0;
 };
 }
