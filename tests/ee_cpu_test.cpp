@@ -137,9 +137,9 @@ int main() {
     c.gpr[1]=0x0002ffff00010002ULL;c.gpr_hi[1]=0x80007fff0000ffffULL;
     c.gpr[2]=0x0001000100010001ULL;c.gpr_hi[2]=0x0001000100010001ULL;c.pc=0x90;
     assert(step(c,mmi(1,2,7,2,0x08),ram,sizeof(ram),error)); // PADDH
-    assert(c.gpr[7]==0x0003000000020003ULL&&c.gpr_hi[7]==0x8000800000010000ULL);
+    assert(c.gpr[7]==0x0003000000020003ULL&&c.gpr_hi[7]==0x8001800000010000ULL);
     c.pc=0x94;assert(step(c,mmi(1,2,8,3,0x08),ram,sizeof(ram),error)); // PSUBH
-    assert(c.gpr[8]==0x0001fffe00000001ULL&&c.gpr_hi[8]==0x7fff7ffe0000fffeULL);
+    assert(c.gpr[8]==0x0001fffe00000001ULL&&c.gpr_hi[8]==0x7fff7ffefffffffeULL);
 
     std::cout << "EE interpreter tests passed\n";
     return 0;
