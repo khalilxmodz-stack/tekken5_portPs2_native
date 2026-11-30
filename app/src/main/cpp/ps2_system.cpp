@@ -1,5 +1,6 @@
 #include "ps2_system.h"
 #include <cstdint>
+#include <limits>
 namespace ps2 {
 bool Ps2System::load_elf(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e){
  if(!load_elf_irx(image,memory,info,e))return false;
@@ -19,7 +20,7 @@ bool Ps2System::step_ee(std::string&e){
 bool Ps2System::step_iop(std::string&e){
  if(iop_cpu.halted){e="IOP is halted";return false;}
  uint32_t w=0;
- if(!memory.read32(0x1c000000u+iop_cpu.pc,w)){e=memory.last_error();return false;}
+ if(!memory.read32(0x1c000000u+(iop_cpu.pc&0x1fffffffu),w)){e=memory.last_error();return false;}
  const uint32_t op=w>>26,rs=(w>>21)&31,rt=(w>>16)&31,rd=(w>>11)&31,sa=(w>>6)&31,fn=w&63;
  const int32_t simm=static_cast<int16_t>(w);
  const uint32_t uimm=w&0xffffu,old_pc=iop_cpu.pc;
@@ -28,14 +29,21 @@ bool Ps2System::step_iop(std::string&e){
  uint32_t next=old_pc+4,branch_target=0;
  bool schedule=false;
  const uint32_t a=iop_cpu.gpr[rs],b=iop_cpu.gpr[rt];
+ auto raise_exception=[&](uint32_t code){
+  uint32_t epc=old_pc;if(completing_delay)epc=old_pc-4;
+  iop_cpu.cop0[14]=epc;
+  iop_cpu.cop0[13]=(iop_cpu.cop0[13]&0x7fffff00u)|(completing_delay?0x80000000u:0u)|((code&31u)<<2);
+  iop_cpu.cop0[12]=(iop_cpu.cop0[12]&~0x3fu)|((iop_cpu.cop0[12]<<2)&0x3cu);
+  iop_cpu.delay_pending=false;iop_cpu.pc=0x80000080u;++iop_cpu.exception_count;++iop_cpu.instructions;
+ };
  auto load=[&](uint32_t address,size_t width,uint32_t& value)->bool{
   uint8_t bytes[4]{};
-  if(!memory.copy_from(0x1c000000u+address,bytes,width)){e=memory.last_error();return false;}
+  if(!memory.copy_from(0x1c000000u+(address&0x1fffffffu),bytes,width)){e=memory.last_error();return false;}
   value=0;for(size_t n=0;n<width;n++)value|=uint32_t(bytes[n])<<(8*n);return true;
  };
  auto store=[&](uint32_t address,size_t width,uint32_t value)->bool{
   uint8_t bytes[4]{};for(size_t n=0;n<width;n++)bytes[n]=uint8_t(value>>(8*n));
-  if(!memory.copy_to(0x1c000000u+address,bytes,width)){e=memory.last_error();return false;}return true;
+  if(!memory.copy_to(0x1c000000u+(address&0x1fffffffu),bytes,width)){e=memory.last_error();return false;}return true;
  };
  switch(op){
  case 0:
@@ -48,6 +56,16 @@ bool Ps2System::step_iop(std::string&e){
    case 0x07:iop_cpu.gpr[rd]=uint32_t(int32_t(b)>>(a&31));break;
    case 0x08:schedule=true;branch_target=a;break;
    case 0x09:iop_cpu.gpr[rd?rd:31]=old_pc+8;schedule=true;branch_target=a;break;
+   case 0x0c:raise_exception(8);return true;
+   case 0x0d:raise_exception(9);return true;
+   case 0x10:iop_cpu.gpr[rd]=iop_cpu.hi;break;
+   case 0x11:iop_cpu.hi=a;break;
+   case 0x12:iop_cpu.gpr[rd]=iop_cpu.lo;break;
+   case 0x13:iop_cpu.lo=a;break;
+   case 0x18:{uint64_t product=uint64_t(int64_t(int32_t(a))*int64_t(int32_t(b)));iop_cpu.lo=uint32_t(product);iop_cpu.hi=uint32_t(product>>32);break;}
+   case 0x19:{uint64_t product=uint64_t(a)*uint64_t(b);iop_cpu.lo=uint32_t(product);iop_cpu.hi=uint32_t(product>>32);break;}
+   case 0x1a:{int32_t x=int32_t(a),y=int32_t(b);if(y==0){iop_cpu.lo=x>=0?0xffffffffu:1u;iop_cpu.hi=uint32_t(x);}else if(x==std::numeric_limits<int32_t>::min()&&y==-1){iop_cpu.lo=uint32_t(x);iop_cpu.hi=0;}else{iop_cpu.lo=uint32_t(x/y);iop_cpu.hi=uint32_t(x%y);}break;}
+   case 0x1b:if(b==0){iop_cpu.lo=0xffffffffu;iop_cpu.hi=a;}else{iop_cpu.lo=a/b;iop_cpu.hi=a%b;}break;
    case 0x21:iop_cpu.gpr[rd]=a+b;break;
    case 0x23:iop_cpu.gpr[rd]=a-b;break;
    case 0x24:iop_cpu.gpr[rd]=a&b;break;
@@ -56,7 +74,7 @@ bool Ps2System::step_iop(std::string&e){
    case 0x27:iop_cpu.gpr[rd]=~(a|b);break;
    case 0x2a:iop_cpu.gpr[rd]=int32_t(a)<int32_t(b);break;
    case 0x2b:iop_cpu.gpr[rd]=a<b;break;
-   default:e="unsupported IOP SPECIAL instruction";return false;
+   default:raise_exception(10);return true;
   }break;
  case 0x01:
   if(rt==0x00&&int32_t(a)<0){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}
@@ -77,6 +95,12 @@ bool Ps2System::step_iop(std::string&e){
  case 0x0d:iop_cpu.gpr[rt]=a|uimm;break;
  case 0x0e:iop_cpu.gpr[rt]=a^uimm;break;
  case 0x0f:iop_cpu.gpr[rt]=uimm<<16;break;
+ case 0x10:
+  if(rs==0)iop_cpu.gpr[rt]=iop_cpu.cop0[rd];
+  else if(rs==4)iop_cpu.cop0[rd]=a;
+  else if(rs==16&&fn==0x10)iop_cpu.cop0[12]=(iop_cpu.cop0[12]&~0x0fu)|((iop_cpu.cop0[12]>>2)&0x0fu);
+  else {raise_exception(10);return true;}
+  break;
  case 0x20:case 0x24:case 0x21:case 0x25:case 0x23:{
   const size_t width=(op==0x20||op==0x24)?1:(op==0x21||op==0x25)?2:4;
   if((width==2&&(a+uint32_t(simm))&1)||(width==4&&(a+uint32_t(simm))&3)){e="unaligned IOP load";return false;}
@@ -92,7 +116,7 @@ bool Ps2System::step_iop(std::string&e){
   if(!store(address,width,b)) return false;
   break;
  }
- default:e="unsupported IOP opcode";return false;
+ default:raise_exception(10);return true;
  }
  iop_cpu.gpr[0]=0;
  iop_cpu.delay_pending=false;
