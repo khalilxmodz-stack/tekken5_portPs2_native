@@ -16,6 +16,8 @@ jobs:
       /tmp/ee_cpu_test
       c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/ps2_memory.cpp app/src/main/cpp/ps2_loader.cpp app/src/main/cpp/ps2_dma_sif.cpp app/src/main/cpp/ps2_gs.cpp app/src/main/cpp/ps2_system.cpp app/src/main/cpp/ee_cpu.cpp tests/ps2_subsystem_test.cpp -o /tmp/ps2_subsystem_test
       /tmp/ps2_subsystem_test
+      c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/iso9660.cpp tests/iso9660_test.cpp -o /tmp/iso9660_test
+      /tmp/iso9660_test
    - uses: actions/setup-java@v4
      with:
       distribution: temurin
