@@ -24,6 +24,16 @@ void GraphicsSynthesizer::rasterize_last_triangle() {
     if (!width) return;
     const uint64_t base=uint64_t(frame&0x1ffu)*8192u;
     const uint64_t zbuf=regs_[0x4e];
+    const bool textured=((regs_[0x00]>>4)&1u)!=0;
+    const uint64_t tex0=regs_[0x06];
+    const uint32_t tex_format=uint32_t((tex0>>20)&0x3fu);
+    const uint32_t tex_width=1u<<uint32_t((tex0>>26)&15u);
+    const uint32_t tex_height=1u<<uint32_t((tex0>>30)&15u);
+    const uint32_t tex_buffer_width=std::max(tex_width,uint32_t((tex0>>14)&0x3fu)*64u);
+    const uint64_t tex_base=uint64_t(tex0&0x3fffu)*256u;
+    const uint32_t texture_function=uint32_t((tex0>>35)&3u);
+    const bool texture_alpha=((tex0>>34)&1u)!=0;
+    if(textured && (tex_format!=0u || tex_width>1024u || tex_height>1024u)) return;
     const bool z_enabled=((regs_[0x47]>>16)&1u)!=0;
     const uint32_t z_format=uint32_t((zbuf>>24)&0x3fu);
     const uint64_t zbase=uint64_t(zbuf&0x1ffu)*8192u;
@@ -45,7 +55,6 @@ void GraphicsSynthesizer::rasterize_last_triangle() {
     const int32_t miny=std::max({0,sy0,std::min({ay,by,cy})});
     const int32_t maxy=std::min({2047,sy1,std::max({ay,by,cy})});
     if (minx>maxx || miny>maxy) return;
-    const uint32_t rgba=uint32_t(a.r)|(uint32_t(a.g)<<8)|(uint32_t(a.b)<<16)|(uint32_t(a.a)<<24);
     for(int32_t y=miny;y<=maxy;y++) for(int32_t x=minx;x<=maxx;x++) {
         const double px=double(x)+0.5,py=double(y)+0.5;
         const double e0=double(bx-ax)*(py-ay)-double(by-ay)*(px-ax);
@@ -72,6 +81,32 @@ void GraphicsSynthesizer::rasterize_last_triangle() {
                 if(!z_mask) for(unsigned n=0;n<4;n++)
                     vram_[size_t(zat)+n]=uint8_t(depth>>(8*n));
             }
+            uint32_t rgba=uint32_t(a.r)|(uint32_t(a.g)<<8)|(uint32_t(a.b)<<16)|(uint32_t(a.a)<<24);
+            if(textured) {
+                const uint32_t u=uint32_t(std::max(0.0,(double(a.u)*wa+double(b.u)*wb+double(c.u)*wc)/16.0))%tex_width;
+                const uint32_t v=uint32_t(std::max(0.0,(double(a.v)*wa+double(b.v)*wb+double(c.v)*wc)/16.0))%tex_height;
+                const uint64_t tex_at=tex_base+(uint64_t(v)*tex_buffer_width+u)*4u;
+                if(tex_at+4u>vram_.size()) continue;
+                const uint32_t texel=uint32_t(vram_[size_t(tex_at)])|
+                    (uint32_t(vram_[size_t(tex_at+1u)])<<8)|
+                    (uint32_t(vram_[size_t(tex_at+2u)])<<16)|
+                    (uint32_t(vram_[size_t(tex_at+3u)])<<24);
+                if(texture_function==1u) {
+                    rgba=(texel&0x00ffffffu)|
+                        (uint32_t(texture_alpha?uint8_t(texel>>24):a.a)<<24);
+                } else {
+                    uint32_t out=0;
+                    for(unsigned channel=0;channel<3;channel++) {
+                        const uint32_t tv=(texel>>(channel*8u))&0xffu;
+                        const uint32_t vc=(rgba>>(channel*8u))&0xffu;
+                        out|=std::min(255u,(tv*vc)/128u)<<(channel*8u);
+                    }
+                    const uint32_t ta=texture_alpha?uint32_t(uint8_t(texel>>24)):uint32_t(a.a);
+                    const uint32_t va=(rgba>>24)&0xffu;
+                    out|=std::min(255u,(ta*va)/128u)<<24;
+                    rgba=out;
+                }
+            }
             for(unsigned n=0;n<4;n++)vram_[size_t(at)+n]=uint8_t(rgba>>(8*n));
             ++rasterized_pixels_;
         }
@@ -82,6 +117,10 @@ void GraphicsSynthesizer::write_register(uint8_t address,uint64_t value) {
     if (address==0x01) {
         color_[0]=uint8_t(value); color_[1]=uint8_t(value>>8);
         color_[2]=uint8_t(value>>16); color_[3]=uint8_t(value>>24);
+    }
+    if (address==0x03) {
+        current_u_=uint16_t(value&0x3fffu);
+        current_v_=uint16_t((value>>16)&0x3fffu);
     }
     if (address==0x05 || address==0x0d) {
         GsVertex vertex;
