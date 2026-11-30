@@ -56,7 +56,7 @@ bool Ps2System::step_iop(std::string&e){
    case 0x06:iop_cpu.gpr[rd]=b>>(a&31);break;
    case 0x07:iop_cpu.gpr[rd]=uint32_t(int32_t(b)>>(a&31));break;
    case 0x08:schedule=true;branch_target=a;break;
-   case 0x09:iop_cpu.gpr[rd?rd:31]=old_pc+8;schedule=true;branch_target=a;break;
+   case 0x09:iop_cpu.gpr[rd]=old_pc+8;schedule=true;branch_target=a;break;
    case 0x0c:raise_exception(8);return true;
    case 0x0d:raise_exception(9);return true;
    case 0x10:iop_cpu.gpr[rd]=iop_cpu.hi;break;
@@ -77,10 +77,15 @@ bool Ps2System::step_iop(std::string&e){
    case 0x2b:iop_cpu.gpr[rd]=a<b;break;
    default:raise_exception(10);return true;
   }break;
- case 0x01:
-  if(rt==0x00&&int32_t(a)<0){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}
-  else if(rt==0x01&&int32_t(a)>=0){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}
-  else {e="unsupported IOP REGIMM branch";return false;}break;
+ case 0x01:{
+  const bool negative=int32_t(a)<0;
+  const bool link=rt==0x10||rt==0x11;
+  const bool valid=rt==0x00||rt==0x01||rt==0x10||rt==0x11;
+  const bool take=(rt==0x00||rt==0x10)?negative:!negative;
+  if(!valid){raise_exception(10);return true;}
+  if(take){if(link)iop_cpu.gpr[31]=old_pc+8;schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}
+  break;
+ }
  case 0x02:case 0x03:
   if(op==0x03)iop_cpu.gpr[31]=old_pc+8;
   schedule=true;branch_target=((old_pc+4)&0xf0000000u)|((w&0x03ffffffu)<<2);break;
