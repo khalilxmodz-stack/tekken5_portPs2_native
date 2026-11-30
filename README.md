@@ -25,12 +25,13 @@ The loader is not a complete PS2 boot/runtime loader. ISO9660 parsing, complete 
 
 - Ten EE DMA channel state slots with readable/writable CHCR, MADR, QWC and TADR register fields.
 - Normal memory-to-memory DMA and chain-tag traversal for REFE, CNT, NEXT, REF, REFS, CALL, RET and END, with bounds checks and a bounded CALL/RET stack.
+- GIF channel 2 now routes CHCR chain mode through the tag walker: referenced/inline payload segments are gathered in order and delivered as one bounded GIF stream to the GS parser. Channel completion and STR state are updated.
 - Device-triggered GIF DMA on EE channel 2 in normal mode: QWC data is read from EE memory and submitted to the GS GIF parser; channel STR/completion/IRQ state is updated.
 - SIF packet FIFO with bounded capacity and checked memory-to-memory packet transfers.
 - Device-triggered SIF packet processing through EE DMA channels 5 and 6; each accepted trigger processes one queued packet and reports transfer completion.
 
 Important DMA/SIF limits:
-- The chain-tag executor is currently a memory-to-memory path; CHCR chain mode is not yet routed into GIF or SIF device endpoints.
+- GIF chain-mode endpoint is implemented for channel 2. SIF channel 5/6 chain-mode endpoint routing is still pending; the current SIF device path processes queued packet descriptors only in its existing normal-mode trigger.
 - Scratchpad DMA (SPR), channel-specific hardware timing, arbitration, stalls, transfer direction handshakes, interrupt-controller delivery and cycle-accurate DMAC behavior are not implemented.
 - SIF0/SIF1 are not yet full bidirectional hardware engines: RPC, command protocol, IOP-side DMA registers, interrupt signaling and real EE/IOP synchronization remain outstanding.
 
@@ -49,6 +50,10 @@ GS is still a deliberately small functional slice. It does not implement the com
 - Host-side regression tests for EE, IOP, loaders, DMA, SIF, GIF parsing, GS triangle rasterization and device-channel integration.
 - GitHub Actions runs host tests before building, verifying and uploading the Android ARMv7 debug APK.
 
+## Engineering progress
+
+The current engineering coverage estimate is **30%** under the explicit weighted scorecard in [`PROGRESS.md`](PROGRESS.md). This is a subsystem-coverage estimate only: it is not a compatibility percentage, boot-rate, or claim that Tekken 5 runs. The score is reduced by incomplete CPU architecture coverage, SIF/GS hardware behavior, and the absent game boot/runtime path. Update the score only when corresponding regression-tested capabilities land.
+
 ## What this project is not yet
 
 This is **not** a working Tekken 5 port, complete PS2 emulator, or static recompilation pipeline. The Android application currently inventories selected folder entries; it does not yet parse a game ISO and boot the game. A successful APK build validates compilation and packaging only; it does not prove that a PS2 title boots or runs.
@@ -56,9 +61,9 @@ This is **not** a working Tekken 5 port, complete PS2 emulator, or static recomp
 ## Next engineering gates
 
 1. Complete EE/IOP architectural state, instruction coverage, exceptions, interrupts, timers and kernel-facing device behavior.
-2. Route DMA chain mode to actual device endpoints; implement SPR transfers, DMAC arbitration, channel timing and interrupt delivery.
+2. Route remaining DMA chain mode to SIF and other device endpoints; implement SPR transfers, DMAC arbitration, channel timing and interrupt delivery.
 3. Implement bidirectional SIF0/SIF1 engines, RPC protocol, IOP-side endpoints and module service integration.
-4. Expand GS transfer semantics, local-memory formats/swizzling, texture and depth operations, primitive coverage and display output.
+4. Expand GS with texture sampling, Z-buffering, BITBLTBUF/TRXPOS/TRXREG/TRXDIR VRAM transfers, local-memory formats/swizzling, primitive coverage and display output.
 5. Add ISO9660/game boot flow and the PS2 runtime services needed by an authorized game image.
 6. Keep host regression tests and Android APK verification green after each increment.
 
