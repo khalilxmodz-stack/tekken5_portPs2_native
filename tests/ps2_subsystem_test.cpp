@@ -77,5 +77,6 @@ int main(){
  ImageInfo moduleInfo;std::string moduleError;assert(inspect_elf_irx(mod,moduleInfo,moduleError));
  assert(load_elf_irx(mod,mem,moduleInfo,moduleError));assert(moduleInfo.sections.size()==1);
  uint32_t relocated=0;assert(mem.read32(0x1c001000,relocated));assert(relocated==0x1c001030);
-\n std::cout << "PS2 subsystem tests passed" << std::endl;
+
+ std::cout << "PS2 subsystem tests passed" << std::endl;
 }
