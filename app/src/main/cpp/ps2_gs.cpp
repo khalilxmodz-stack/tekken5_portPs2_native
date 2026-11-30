@@ -46,38 +46,36 @@ bool GraphicsSynthesizer::consume_gif(const uint8_t* data,size_t bytes,
         if (!register_count) register_count=16;
         if (format==3) { error="reserved GIF format"; return false; }
 
-        for (uint32_t loop=0;loop<loops;loop++) {
-            const size_t qwords=format==0 ? register_count :
-                format==1 ? (register_count+1u)/2u : 1u;
-            const size_t payload_bytes=qwords*16u;
-            if (payload_bytes>bytes-position) {
-                error="GIF payload truncated"; return false;
+        if (format==2) {
+            const size_t image_bytes=size_t(loops)*16u;
+            if (image_bytes>bytes-position) { error="GIF image payload truncated"; return false; }
+            if (image_bytes>vram_.size()) { error="GIF image payload too large"; return false; }
+            for (size_t i=0;i<image_bytes;i++) vram_[i]=data[position+i];
+            position+=image_bytes;
+        } else {
+            for (uint32_t loop=0;loop<loops;loop++) {
+                const size_t qwords=format==0 ? register_count : (register_count+1u)/2u;
+                const size_t payload_bytes=qwords*16u;
+                if (payload_bytes>bytes-position) {
+                    error="GIF payload truncated"; return false;
+                }
+                if (format==0) { // PACKED: one 128-bit value per register.
+                    for (uint8_t r=0;r<register_count;r++) {
+                        const uint8_t reg=uint8_t((tag_hi>>(4u*(r&15u)))&15u);
+                        const uint8_t* q=data+position+size_t(r)*16u;
+                        const uint64_t value=get64(q);
+                        const uint8_t address=reg==0x0e ? uint8_t(get64(q+8)&0x7fu) : reg;
+                        write_register(address,value);
+                    }
+                } else { // REGLIST: two 64-bit values per qword.
+                    for (uint8_t r=0;r<register_count;r++) {
+                        const uint8_t reg=uint8_t((tag_hi>>(4u*(r&15u)))&15u);
+                        const uint64_t value=get64(data+position+size_t(r/2u)*16u+(r%2u)*8u);
+                        write_register(reg,value);
+                    }
+                }
+                position+=payload_bytes;
             }
-
-            if (format==0) { // PACKED: one 128-bit value per register.
-                for (uint8_t r=0;r<register_count;r++) {
-                    const uint8_t reg=uint8_t((tag_hi>>(4u*(r&15u)))&15u);
-                    const uint8_t* q=data+position+size_t(r)*16u;
-                    const uint64_t value=get64(q);
-                    // A+D carries GS data in the low qword and the GS
-                    // register address in bits 0..7 of the high qword.
-                    const uint8_t address=reg==0x0e ? uint8_t(get64(q+8)&0x7fu) : reg;
-                    write_register(address,value);
-                }
-            } else if (format==1) { // REGLIST: two 64-bit values per qword.
-                for (uint8_t r=0;r<register_count;r++) {
-                    const uint8_t reg=uint8_t((tag_hi>>(4u*(r&15u)))&15u);
-                    const uint64_t value=get64(data+position+size_t(r/2u)*16u+(r%2u)*8u);
-                    write_register(reg,value);
-                }
-            } else { // IMAGE / IMAGE2: opaque image data enters local VRAM.
-                const size_t image_bytes=size_t(loops)*16u;
-                if (image_bytes>vram_.size()) {
-                    error="GIF image payload too large"; return false;
-                }
-                for (size_t i=0;i<image_bytes;i++) vram_[i]=data[position+i];
-            }
-            position+=payload_bytes;
         }
         if (eop) break;
     }
