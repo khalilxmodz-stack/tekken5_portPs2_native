@@ -99,6 +99,17 @@ int main() {
     assert(step(c,r(0,2,12,0x3f),ram,sizeof(ram),error));
     assert(c.gpr[12]==0xffffffff80000000ULL);
 
+    // MOVZ/MOVN conditional register moves and SYNC barrier decode.
+    c.gpr[1]=0x123456789abcdef0ULL;c.gpr[2]=0;c.gpr[3]=7;c.pc=0x7c;
+    assert(step(c,r(1,2,4,0x0a),ram,sizeof(ram),error));
+    assert(c.gpr[4]==c.gpr[1]);
+    c.gpr[2]=1;c.gpr[4]=0;c.pc=0x80;
+    assert(step(c,r(1,2,4,0x0b),ram,sizeof(ram),error));
+    assert(c.gpr[4]==c.gpr[1]);
+    c.pc=0x84;
+    assert(step(c,r(0,0,0,0x0f),ram,sizeof(ram),error));
+    assert(c.pc==0x88);
+
     std::cout << "EE interpreter tests passed\n";
     return 0;
 }
