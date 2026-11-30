@@ -49,7 +49,7 @@ int main(){
  assert(system.step_iop(error));assert(system.iop_cpu.pc==8&&system.iop_cpu.delay_pending);
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[3]==9&&system.iop_cpu.pc==16&&!system.iop_cpu.delay_pending);
  // byte/halfword stores and signed/unsigned loads.
- assert(system.memory.write32(0x1c000010,(9u<<26)|(0u<<21)|(4u<<16)|0xff80u));
+ assert(system.memory.write32(0x1c000010,(9u<<26)|(0u<<21)|(4u<<16)|0x80u));
  assert(system.step_iop(error)); // PC 16 -> instruction at 0x10
  assert(system.memory.write32(0x1c000014,(0x28u<<26)|(4u<<21)|(4u<<16)|0u));
  assert(system.step_iop(error));
