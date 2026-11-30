@@ -1,30 +1,166 @@
 #include "ps2_dma_sif.h"
+
+#include <limits>
+
 namespace ps2 {
-bool DmaController::start_normal(size_t id,uint32_t src,uint32_t dst,uint32_t qwc,MemoryBus& bus,std::string& e){
- if(id>=kChannels){e="invalid DMA channel";return false;}auto& c=channels_[id];if(c.busy){e="DMA channel already busy";return false;}
- if(qwc>0x100000u){e="DMA transfer exceeds safety limit";return false;}
- const uint64_t bytes=uint64_t(qwc)*16;if(bytes>SIZE_MAX){e="DMA size overflow";return false;}
- std::vector<uint8_t> buffer(static_cast<size_t>(bytes));if(bytes&&!bus.copy_from(src,buffer.data(),buffer.size())){e="DMA source is unmapped";return false;}
- c={src+static_cast<uint32_t>(bytes),0,0,true,false,0};
- if(bytes&&!bus.copy_to(dst,buffer.data(),buffer.size())){c.busy=false;e="DMA destination is unmapped";return false;}
- c.qwc=qwc;c.busy=false;c.complete=true;c.transferred_qwc=qwc;return true;
+namespace {
+uint32_t load32(const uint8_t* p) {
+    return uint32_t(p[0]) | (uint32_t(p[1])<<8) |
+           (uint32_t(p[2])<<16) | (uint32_t(p[3])<<24);
 }
-bool DmaController::start_chain(size_t id,uint32_t tag,uint32_t dst,MemoryBus& bus,std::string& e){
- if(id>=kChannels){e="invalid DMA channel";return false;}auto& c=channels_[id];if(c.busy){e="DMA channel already busy";return false;}
- c.busy=true;c.complete=false;c.tadr=tag;uint32_t cursor=tag,output=dst;size_t guard=0;
- while(++guard<=65536){uint8_t raw[16];if(!bus.copy_from(cursor,raw,16)){e="DMA tag address unmapped";c.busy=false;return false;}
- uint32_t lo=uint32_t(raw[0])|(uint32_t(raw[1])<<8)|(uint32_t(raw[2])<<16)|(uint32_t(raw[3])<<24);
- uint32_t hi=uint32_t(raw[4])|(uint32_t(raw[5])<<8)|(uint32_t(raw[6])<<16)|(uint32_t(raw[7])<<24);
- uint16_t qwc=uint16_t(lo);uint8_t idtag=uint8_t((lo>>28)&7);uint32_t addr=hi&0x7ffffff0u;
- cursor+=16;
- if(qwc){std::vector<uint8_t> data(size_t(qwc)*16);if(!bus.copy_from(addr?addr:cursor,data.data(),data.size())||!bus.copy_to(output,data.data(),data.size())){e="DMA chain payload is unmapped";c.busy=false;return false;}output+=uint32_t(data.size());c.transferred_qwc+=qwc;}
- c.tadr=cursor;
- if(idtag==0||idtag==3){c.busy=false;c.complete=true;c.madr=output;return true;} // REFE / END
- if(idtag==1||idtag==2)cursor=addr; // CNT / NEXT
- }
- c.busy=false;e="DMA chain exceeded tag safety limit";return false;
+bool copy_qwc(MemoryBus& bus, uint32_t source, uint32_t& destination,
+              uint32_t qwc, DmaChannel& state, std::string& error) {
+    constexpr uint32_t kMaxQwc=0x100000u;
+    if (qwc>kMaxQwc) { error="DMA tag QWC exceeds safety limit"; return false; }
+    const uint64_t bytes64=uint64_t(qwc)*16u;
+    if (bytes64>SIZE_MAX || uint64_t(destination)+bytes64>0x100000000ULL) {
+        error="DMA payload address overflow"; return false;
+    }
+    const size_t bytes=static_cast<size_t>(bytes64);
+    std::vector<uint8_t> buffer(bytes);
+    if (bytes && !bus.copy_from(source,buffer.data(),bytes)) {
+        error="DMA payload source is unmapped"; return false;
+    }
+    if (bytes && !bus.copy_to(destination,buffer.data(),bytes)) {
+        error="DMA payload destination is unmapped"; return false;
+    }
+    destination+=static_cast<uint32_t>(bytes);
+    state.transferred_qwc+=qwc;
+    return true;
 }
-bool SifBridge::send(const SifPacket&p){if(fifo_.size()>=256)return false;fifo_.push_back(p);return true;}
-bool SifBridge::receive(SifPacket&p){if(fifo_.empty())return false;p=fifo_.front();fifo_.pop_front();return true;}
-bool SifBridge::transfer(const SifPacket&p,MemoryBus&m,std::string&e){if(p.size>16u*1024u*1024u){e="SIF packet exceeds transfer limit";return false;}std::vector<uint8_t>b(p.size);if(p.size&&!m.copy_from(p.source,b.data(),b.size())){e="SIF source unmapped";return false;}if(p.size&&!m.copy_to(p.destination,b.data(),b.size())){e="SIF destination unmapped";return false;}return true;}
+}
+
+bool DmaController::start_normal(size_t id,uint32_t src,uint32_t dst,
+                                 uint32_t qwc,MemoryBus& bus,std::string& error) {
+    if (id>=kChannels) { error="invalid DMA channel"; return false; }
+    auto& c=channels_[id];
+    if (c.busy) { error="DMA channel already busy"; return false; }
+    if ((src&15u)||(dst&15u)) { error="DMA source and destination must be QWC aligned"; return false; }
+    DmaChannel next{};
+    next.busy=true; next.madr=src; next.qwc=qwc;
+    uint32_t output=dst;
+    if (!copy_qwc(bus,src,output,qwc,next,error)) { c.busy=false; return false; }
+    next.madr=src+qwc*16u;
+    next.busy=false; next.complete=true;
+    c=next;
+    return true;
+}
+
+bool DmaController::start_chain(size_t id,uint32_t tag_address,uint32_t dst,
+                                MemoryBus& bus,std::string& error) {
+    if (id>=kChannels) { error="invalid DMA channel"; return false; }
+    auto& channel=channels_[id];
+    if (channel.busy) { error="DMA channel already busy"; return false; }
+    if ((tag_address&15u)||(dst&15u)) {
+        error="DMA chain tag and destination must be QWC aligned"; return false;
+    }
+
+    DmaChannel state{};
+    state.busy=true;
+    state.tadr=tag_address;
+    uint32_t cursor=tag_address, output=dst;
+    std::array<uint32_t,2> return_stack{};
+    size_t stack_depth=0;
+
+    for (size_t count=0;count<kMaxChainTags;count++) {
+        uint8_t raw[16]{};
+        if (!bus.copy_from(cursor,raw,sizeof(raw))) {
+            error="DMA tag address is unmapped"; state.busy=false; channel=state; return false;
+        }
+        const uint32_t control=load32(raw);
+        const uint32_t address_word=load32(raw+4);
+        const uint32_t qwc=control&0xffffu;
+        const uint32_t tag_id=(control>>28)&7u;
+        const bool irq=(control&0x80000000u)!=0;
+        const bool spr=(address_word&0x80000000u)!=0;
+        const uint32_t tag_address_data=address_word&0x7ffffff0u;
+        const uint32_t inline_data=cursor+16u;
+        if (spr) {
+            error="DMA scratchpad (SPR) tags are not supported by the current bus";
+            state.busy=false; channel=state; return false;
+        }
+        if (uint64_t(cursor)+16u>0x100000000ULL) {
+            error="DMA tag cursor overflow"; state.busy=false; channel=state; return false;
+        }
+
+        uint32_t payload=inline_data;
+        switch (tag_id) {
+            case 0: // REFE: external reference, then terminate.
+            case 3: // REF: external reference, then continue at the next tag.
+            case 4: // REFS: stall-controlled reference; timing stall is not modelled.
+                payload=tag_address_data;
+                break;
+            case 1: // CNT: payload follows the tag inline.
+            case 2: // NEXT: inline payload, then jump to ADDR.
+            case 5: // CALL: inline payload, then push return address and jump.
+            case 6: // RET: inline payload, then return.
+            case 7: // END: inline payload, then terminate.
+                break;
+            default:
+                error="invalid DMA tag ID"; state.busy=false; channel=state; return false;
+        }
+
+        if ((qwc && (payload&15u)) ||
+            !copy_qwc(bus,payload,output,qwc,state,error)) {
+            if (error.empty()) error="DMA payload is not QWC aligned";
+            state.busy=false; channel=state; return false;
+        }
+        cursor=inline_data;
+        state.tadr=cursor;
+        state.irq=state.irq||irq;
+
+        if (tag_id==0 || tag_id==7) {
+            state.madr=output; state.qwc=0; state.busy=false;
+            state.complete=true; channel=state; return true;
+        }
+        if (tag_id==2) cursor=tag_address_data;
+        else if (tag_id==5) {
+            if (stack_depth>=return_stack.size()) {
+                error="DMA CALL stack overflow"; state.busy=false; channel=state; return false;
+            }
+            return_stack[stack_depth++]=cursor;
+            cursor=tag_address_data;
+        } else if (tag_id==6) {
+            if (stack_depth==0) {
+                error="DMA RET without matching CALL"; state.busy=false; channel=state; return false;
+            }
+            cursor=return_stack[--stack_depth];
+        }
+        // CNT, REF and REFS naturally continue at the next tag.
+    }
+    error="DMA chain exceeded tag safety limit";
+    state.busy=false; channel=state;
+    return false;
+}
+
+bool SifBridge::send(const SifPacket& packet) {
+    if (fifo_.size()>=kQueueCapacity || packet.size>kMaxTransferBytes) return false;
+    fifo_.push_back(packet);
+    return true;
+}
+
+bool SifBridge::receive(SifPacket& packet) {
+    if (fifo_.empty()) return false;
+    packet=fifo_.front(); fifo_.pop_front(); return true;
+}
+
+bool SifBridge::transfer(const SifPacket& packet,MemoryBus& memory,std::string& error) {
+    if (packet.size>kMaxTransferBytes) {
+        error="SIF packet exceeds transfer limit"; return false;
+    }
+    if (packet.size==0) return true;
+    std::vector<uint8_t> bytes(packet.size);
+    if (!memory.copy_from(packet.source,bytes.data(),bytes.size())) {
+        error="SIF source is unmapped"; return false;
+    }
+    if (!memory.copy_to(packet.destination,bytes.data(),bytes.size())) {
+        error="SIF destination is unmapped"; return false;
+    }
+    return true;
+}
+
+bool SifBridge::process_one(MemoryBus& memory,SifPacket& processed,std::string& error) {
+    if (!receive(processed)) { error="SIF queue is empty"; return false; }
+    return transfer(processed,memory,error);
+}
 }
