@@ -10,7 +10,6 @@
 using namespace ps2;
 static void put16(std::vector<uint8_t>&b,size_t o,uint16_t v){b[o]=uint8_t(v);b[o+1]=uint8_t(v>>8);}
 static void put32(std::vector<uint8_t>&b,size_t o,uint32_t v){for(int i=0;i<4;i++)b[o+i]=uint8_t(v>>(8*i));}
-static uint64_t le64(const uint8_t*p){uint64_t v=0;for(int i=0;i<8;i++)v|=uint64_t(p[i])<<(8*i);return v;}
 int main(){
  MemoryBus mem;
  assert(mem.write32(0x100,0x12345678));uint32_t v=0;assert(mem.read32(0x100,v)&&v==0x12345678);
