@@ -49,7 +49,7 @@ int main(){
  assert(system.step_iop(error));assert(system.iop_cpu.pc==8&&system.iop_cpu.delay_pending);
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[3]==9&&system.iop_cpu.pc==16&&!system.iop_cpu.delay_pending);
  // byte/halfword stores and signed/unsigned loads.
- assert(system.memory.write32(0x1c000010,(9u<<26)|(0u<<21)|(4u<<16)|0x80u));
+ assert(system.memory.write32(0x1c000010,(9u<<26)|(0u<<21)|(4u<<16)|0xff80u));
  assert(system.step_iop(error)); // PC 16 -> instruction at 0x10
  assert(system.memory.write32(0x1c000014,(0x28u<<26)|(4u<<21)|(4u<<16)|0u));
  assert(system.step_iop(error));
@@ -80,7 +80,7 @@ int main(){
  Ps2System moduleSystem;ImageInfo loadedModule;std::string loadError;assert(moduleSystem.load_irx(mod,loadedModule,loadError));assert(moduleSystem.iop_cpu.pc==0x1000);
 
  // IOP signed multiply, MFLO, and syscall exception state.
- assert(system.memory.write32(0x1c00001c,(4u<<21)|(2u<<16)|0x18u));
+ assert(system.memory.write32(0x1c00001c,(5u<<21)|(2u<<16)|0x18u));
  assert(system.step_iop(error));assert(system.iop_cpu.lo==0xfffffc80u);
  assert(system.memory.write32(0x1c000020,(6u<<11)|0x12u));
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[6]==0xfffffc80u);
