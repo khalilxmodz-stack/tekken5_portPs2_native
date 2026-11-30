@@ -8,7 +8,10 @@
 namespace ps2 {
 struct IopState {
  uint32_t gpr[32]{};
- uint32_t pc=0;\n uint32_t cop0[16]{};\n uint32_t hi=0,lo=0;\n uint32_t exception_count=0;
+ uint32_t pc=0;
+ uint32_t cop0[16]{};
+ uint32_t hi=0,lo=0;
+ uint32_t exception_count=0;
  uint32_t delayed_target=0;
  bool delay_pending=false;
  bool halted=false;
