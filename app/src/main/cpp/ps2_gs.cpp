@@ -156,7 +156,34 @@ bool GraphicsSynthesizer::consume_gif(const uint8_t* data,size_t bytes,
             const size_t image_bytes=size_t(loops)*16u;
             if (image_bytes>bytes-position) { error="GIF image payload truncated"; return false; }
             if (image_bytes>vram_.size()) { error="GIF image payload too large"; return false; }
-            for (size_t i=0;i<image_bytes;i++) vram_[i]=data[position+i];
+            const uint64_t blt=regs_[0x50],trxpos=regs_[0x51],trxreg=regs_[0x52];
+            const uint32_t dbp=uint32_t((blt>>32)&0x3fffu);
+            const uint32_t dbw=uint32_t((blt>>48)&0x3fu);
+            const uint32_t dpsm=uint32_t((blt>>56)&0x3fu);
+            const uint32_t dsax=uint32_t((trxpos>>32)&0x7ffu);
+            const uint32_t dsay=uint32_t((trxpos>>48)&0x7ffu);
+            const uint32_t rrw=uint32_t(trxreg&0xfffu);
+            const uint32_t rrh=uint32_t((trxreg>>32)&0xfffu);
+            const bool host_to_local=(regs_[0x53]&3u)==0u;
+            if(host_to_local && dpsm==0u && dbw && rrw && rrh) {
+                const uint32_t stride=dbw*64u;
+                const uint64_t base=uint64_t(dbp)*8192u;
+                const size_t pixels=image_bytes/4u;
+                const uint64_t region_pixels=uint64_t(rrw)*rrh;
+                const size_t count=static_cast<size_t>(std::min<uint64_t>(pixels,region_pixels));
+                for(size_t pixel=0;pixel<count;pixel++) {
+                    const uint32_t x=dsax+uint32_t(pixel%rrw);
+                    const uint32_t y=dsay+uint32_t(pixel/rrw);
+                    if(x>=stride) { error="GS transfer destination exceeds DBW"; return false; }
+                    const uint64_t dst=base+(uint64_t(y)*stride+x)*4u;
+                    if(dst+4u>vram_.size()) { error="GS transfer destination exceeds local memory"; return false; }
+                    for(unsigned byte=0;byte<4;byte++)
+                        vram_[size_t(dst)+byte]=data[position+pixel*4u+byte];
+                }
+            } else {
+                // Compatibility fallback for legacy raw IMAGE fixtures without transfer registers.
+                for (size_t i=0;i<image_bytes;i++) vram_[i]=data[position+i];
+            }
             position+=image_bytes;
         } else {
             for (uint32_t loop=0;loop<loops;loop++) {
