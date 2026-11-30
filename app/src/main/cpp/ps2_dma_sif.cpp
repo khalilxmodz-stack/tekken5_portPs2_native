@@ -13,7 +13,8 @@ bool copy_qwc(MemoryBus& bus, uint32_t source, uint32_t& destination,
     constexpr uint32_t kMaxQwc=0x100000u;
     if (qwc>kMaxQwc) { error="DMA tag QWC exceeds safety limit"; return false; }
     const uint64_t bytes64=uint64_t(qwc)*16u;
-    if (bytes64>SIZE_MAX || uint64_t(source)+bytes64>0x100000000ULL ||\n        uint64_t(destination)+bytes64>0x100000000ULL) {
+    if (bytes64>SIZE_MAX || uint64_t(source)+bytes64>0x100000000ULL ||
+        uint64_t(destination)+bytes64>0x100000000ULL) {
         error="DMA payload address overflow"; return false;
     }
     const size_t bytes=static_cast<size_t>(bytes64);
