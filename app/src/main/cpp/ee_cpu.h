@@ -21,7 +21,7 @@ enum class Op {
     Lui, Ori, Andi, Sll, Srl, Sra, Sllv, Srlv, Srav, Jr, Jalr, J, Jal,
     Beq, Bne, Blez, Bgtz, Bltz, Bgez, Bltzal, Bgezal,
     Mfhi, Mthi, Mflo, Mtlo, Mult, Multu, Div, Divu,
-    Daddiu, Daddu, Dsubu, Dsll, Dsrl, Dsra, Dsllv, Dsrlv, Dsrav,
+    Daddiu, Daddu, Dsubu, Dsll, Dsrl, Dsra, Dsll32, Dsrl32, Dsra32, Dsllv, Dsrlv, Dsrav,
     Lb, Lbu, Lh, Lhu, Lw, Lwu, Ld, Lwl, Lwr, Sb, Sh, Sw, Sd, Swl, Swr,
     Unknown
 };
