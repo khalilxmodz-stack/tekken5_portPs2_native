@@ -23,6 +23,12 @@ void GraphicsSynthesizer::rasterize_last_triangle() {
     const uint32_t width=uint32_t((frame>>16)&0x3fu)*64u;
     if (!width) return;
     const uint64_t base=uint64_t(frame&0x1ffu)*8192u;
+    const uint64_t zbuf=regs_[0x4e];
+    const bool z_enabled=((regs_[0x47]>>16)&1u)!=0;
+    const uint32_t z_format=uint32_t((zbuf>>24)&0x3fu);
+    const uint64_t zbase=uint64_t(zbuf&0x1ffu)*8192u;
+    const bool z_mask=((zbuf>>32)&1u)!=0;
+    const uint32_t z_test=uint32_t((regs_[0x47]>>17)&3u);
     const uint64_t offset=regs_[0x18];
     const int32_t ofx=int32_t(offset&0xffffu)/16;
     const int32_t ofy=int32_t((offset>>32)&0xffffu)/16;
@@ -47,8 +53,25 @@ void GraphicsSynthesizer::rasterize_last_triangle() {
         const double e2=double(ax-cx)*(py-cy)-double(ay-cy)*(px-cx);
         if ((area>0 && e0>=0 && e1>=0 && e2>=0) ||
             (area<0 && e0<=0 && e1<=0 && e2<=0)) {
-            const uint64_t at=base+(uint64_t(y)*width+uint32_t(x))*4u;
+            const uint64_t pixel_index=uint64_t(y)*width+uint32_t(x);
+            const uint64_t at=base+pixel_index*4u;
             if(at+4u>vram_.size()) continue;
+            const double wa=e1/area,wb=e2/area,wc=e0/area;
+            const uint32_t depth=uint32_t(std::max(0.0,std::min(4294967295.0,
+                double(a.z)*wa+double(b.z)*wb+double(c.z)*wc)));
+            if(z_enabled && z_format==0x30u) {
+                const uint64_t zat=zbase+pixel_index*4u;
+                if(zat+4u>vram_.size()) continue;
+                const uint32_t old_depth=uint32_t(vram_[size_t(zat)])|
+                    (uint32_t(vram_[size_t(zat+1u)])<<8)|
+                    (uint32_t(vram_[size_t(zat+2u)])<<16)|
+                    (uint32_t(vram_[size_t(zat+3u)])<<24);
+                const bool pass=z_test==1u || (z_test==2u && depth>=old_depth) ||
+                    (z_test==3u && depth>old_depth);
+                if(!pass) continue;
+                if(!z_mask) for(unsigned n=0;n<4;n++)
+                    vram_[size_t(zat)+n]=uint8_t(depth>>(8*n));
+            }
             for(unsigned n=0;n<4;n++)vram_[size_t(at)+n]=uint8_t(rgba>>(8*n));
             ++rasterized_pixels_;
         }
