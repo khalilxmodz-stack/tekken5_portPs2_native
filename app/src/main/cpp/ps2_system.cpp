@@ -22,10 +22,11 @@ bool Ps2System::boot_iso(const std::vector<uint8_t>& image,ImageInfo& info,std::
   size_t eq=line.find('=');if(eq==std::string::npos)continue;
   std::string key=line.substr(0,eq);for(char&ch:key)ch=char(std::toupper(static_cast<unsigned char>(ch)));
   if(key.find("BOOT2")==std::string::npos)continue;
-  boot_path=line.substr(eq+1);while(!boot_path.empty()&&(boot_path.front()==' '||boot_path.front()=='\\t'))boot_path.erase(boot_path.begin());
-  while(!boot_path.empty()&&(boot_path.back()==' '||boot_path.back()=='\\t'||boot_path.back()=='\\r'))boot_path.pop_back();
-  if(!boot_path.empty()&&(boot_path.front()=='"'||boot_path.front()=='\\''))boot_path.erase(boot_path.begin());
-  if(!boot_path.empty()&&(boot_path.back()=='"'||boot_path.back()=='\\''))boot_path.pop_back();
+  boot_path=line.substr(eq+1);
+  while(!boot_path.empty()&&(boot_path.front()==' '||boot_path.front()=='\t'))boot_path.erase(boot_path.begin());
+  while(!boot_path.empty()&&(boot_path.back()==' '||boot_path.back()=='\t'||boot_path.back()=='\r'))boot_path.pop_back();
+  if(!boot_path.empty()&&boot_path.front()=='"')boot_path.erase(boot_path.begin());
+  if(!boot_path.empty()&&boot_path.back()=='"')boot_path.pop_back();
   break;
  }
  if(boot_path.empty()){e="SYSTEM.CNF has no BOOT2 entry";return false;}
