@@ -139,6 +139,33 @@ int main(){
  assert(chain_gif.write_dma_register(2,DmaRegister::CHCR,0x105u,error));
  assert(chain_gif.gs.rasterized_pixels()>0&&chain_gif.dma.channel(2).complete);
  assert((chain_gif.dma.read_register(2,DmaRegister::CHCR)&0x100u)==0);
+ // SIF0 channel-5 chain descriptor transfers EE RAM into IOP RAM.
+ Ps2System sif_chain;
+ assert(sif_chain.memory.copy_to(0x31000,block,16));
+ assert(sif_chain.memory.write32(0x34000,0x71));
+ assert(sif_chain.memory.write32(0x34004,16));
+ assert(sif_chain.memory.write32(0x34008,0x31000));
+ assert(sif_chain.memory.write32(0x3400c,0x1c000500));
+ assert(sif_chain.memory.write32(0x35000,1u|(0u<<28))); // REFE, one descriptor QWC
+ assert(sif_chain.memory.write32(0x35004,0x34000));
+ assert(sif_chain.write_dma_register(5,DmaRegister::TADR,0x35000,error));
+ assert(sif_chain.write_dma_register(5,DmaRegister::CHCR,0x105u,error));
+ assert(sif_chain.dma.channel(5).complete&&sif_chain.dma.channel(5).transferred_qwc==2);
+ uint8_t sif_iop_data[16]{};assert(sif_chain.memory.copy_from(0x1c000500,sif_iop_data,16));
+ for(int n=0;n<16;n++)assert(sif_iop_data[n]==block[n]);
+ // SIF1 channel-6 chain descriptor transfers IOP RAM back into EE RAM.
+ assert(sif_chain.memory.copy_to(0x1c000600,block,16));
+ assert(sif_chain.memory.write32(0x34100,0x72));
+ assert(sif_chain.memory.write32(0x34104,16));
+ assert(sif_chain.memory.write32(0x34108,0x1c000600));
+ assert(sif_chain.memory.write32(0x3410c,0x32000));
+ assert(sif_chain.memory.write32(0x35100,1u|(0u<<28)));
+ assert(sif_chain.memory.write32(0x35104,0x34100));
+ assert(sif_chain.write_dma_register(6,DmaRegister::TADR,0x35100,error));
+ assert(sif_chain.write_dma_register(6,DmaRegister::CHCR,0x104u,error));
+ assert(sif_chain.dma.channel(6).complete);
+ uint8_t sif_ee_data[16]{};assert(sif_chain.memory.copy_from(0x32000,sif_ee_data,16));
+ for(int n=0;n<16;n++)assert(sif_ee_data[n]==block[n]);
  // SIF0/SIF1 device channels consume queued transfers and expose completion.
  assert(device_dma.memory.copy_to(0x21000,block,16));
  assert(device_dma.sif.send(SifPacket{0x55,16,0x21000,0x22000}));
@@ -227,5 +254,14 @@ int main(){
  assert(system.memory.write32(0x1c000324,0));
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[31]==0xdeadbeefu&&system.iop_cpu.delay_pending);
  assert(system.step_iop(error));assert(system.iop_cpu.pc==0x340u);
+ // IOP ADDI and ADD overflow enter the arithmetic exception vector.
+ system.iop_cpu.pc=0x380;system.iop_cpu.gpr[1]=0x7fffffffu;
+ assert(system.memory.write32(0x1c000380,(0x08u<<26)|(1u<<21)|(2u<<16)|1u));
+ assert(system.step_iop(error));assert(system.iop_cpu.pc==0x80000080u);
+ assert(system.iop_cpu.cop0[14]==0x380u&&((system.iop_cpu.cop0[13]>>2)&31u)==12u);
+ system.iop_cpu.pc=0x3a0;system.iop_cpu.gpr[1]=0x7fffffffu;system.iop_cpu.gpr[2]=1;
+ assert(system.memory.write32(0x1c0003a0,(1u<<21)|(2u<<16)|(3u<<11)|0x20u));
+ assert(system.step_iop(error));assert(system.iop_cpu.pc==0x80000080u);
+ assert(system.iop_cpu.cop0[14]==0x3a0u&&((system.iop_cpu.cop0[13]>>2)&31u)==12u);
  std::cout << "PS2 subsystem tests passed" << std::endl;
 }
