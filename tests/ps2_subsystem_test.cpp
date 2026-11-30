@@ -88,6 +88,27 @@ int main(){
  assert(raster_test.vram()[red_pixel]==255&&raster_test.vram()[red_pixel+1]==0&&raster_test.vram()[red_pixel+3]==255);
  const size_t depth_pixel=8192u+(20u*64u+20u)*4u;
  assert(raster_test.vram()[depth_pixel]==0x34&&raster_test.vram()[depth_pixel+1]==0x12);
+ // Nearest-neighbour PSMCT32 texture lookup with modulated vertex color.
+ GraphicsSynthesizer texture_test;
+ uint8_t texture_seed[32]{};
+ auto seed_tag=uint64_t(1u)|(1ULL<<15)|(2ULL<<58);
+ for(int n=0;n<8;n++)texture_seed[n]=uint8_t(seed_tag>>(8*n));
+ texture_seed[16]=0xff;texture_seed[19]=0xff; // opaque blue texel in little-endian RGBA
+ assert(texture_test.consume_gif(texture_seed,sizeof(texture_seed),error));
+ std::vector<uint8_t> textured_gif(16+11*16,0);
+ put64(textured_gif,0,11u|(1u<<15)|(1ULL<<60));put64(textured_gif,8,0x0e);
+ const uint64_t textured_values[]={uint64_t(1u)|(uint64_t(1u)<<16),
+  uint64_t(63u<<16)|(uint64_t(63u)<<48),
+  uint64_t(1u<<14)|(1ULL<<34),uint64_t(3u|(1u<<4)),0x80808080u,
+  0u,uint64_t(256u)|(uint64_t(256u)<<16)|(uint64_t(0x100u)<<32),
+  0u,uint64_t(768u)|(uint64_t(256u)<<16)|(uint64_t(0x100u)<<32),
+  0u,uint64_t(256u)|(uint64_t(768u)<<16)|(uint64_t(0x100u)<<32)};
+ const uint64_t textured_regs[]={0x4c,0x40,0x06,0x00,0x01,0x03,0x05,0x03,0x05,0x03,0x05};
+ for(size_t n=0;n<11;n++){put64(textured_gif,16+n*16,textured_values[n]);put64(textured_gif,24+n*16,textured_regs[n]);}
+ assert(texture_test.consume_gif(textured_gif.data(),textured_gif.size(),error));
+ const size_t textured_pixel=8192u+(20u*64u+20u)*4u;
+ assert(texture_test.vram()[textured_pixel]==0&&texture_test.vram()[textured_pixel+1]==0&&
+        texture_test.vram()[textured_pixel+2]==255&&texture_test.vram()[textured_pixel+3]==255);
  Ps2System device_dma;
  assert(device_dma.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
  assert(device_dma.write_dma_register(2,DmaRegister::MADR,0x20000,error));
