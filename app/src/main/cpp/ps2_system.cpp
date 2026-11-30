@@ -180,6 +180,7 @@ bool Ps2System::write_dma_register(size_t id,DmaRegister reg,uint32_t value,std:
   else if(id==2){
    if((value&1u)==0){error="GIF chain DMA requires EE-to-GS direction";}
    else {
+    channel.busy=false;
     ok=dma.start_chain(id,channel.tadr,0,memory,error,
       [this](const std::vector<uint8_t>& payload,std::string& sink_error){
        if(payload.size()>GraphicsSynthesizer::kVramSize*4u){sink_error="GIF DMA chain exceeds GS stream limit";return false;}
