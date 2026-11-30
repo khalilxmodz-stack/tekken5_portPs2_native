@@ -62,6 +62,15 @@ int main(){
  for(int i=0;i<16;i++)assert(gs.vram()[i]==uint8_t(0xa0+i));
 
  Ps2System system;
+ // Exercise the integrated SIF queue and EE-memory-to-GIF path.
+ assert(system.memory.copy_to(0x1000,gif,sizeof(gif)));
+ assert(system.submit_gif_from_memory(0x1000,sizeof(gif),error));
+ assert(system.gs.register_value(1)==color);
+ assert(system.memory.copy_to(0x1100,block,16));
+ assert(system.sif.send(SifPacket{3,16,0x1100,0x1200}));
+ assert(system.process_sif_packet(error));
+ uint8_t integrated_sif[16]{};assert(system.memory.copy_from(0x1200,integrated_sif,16));
+ for(int i=0;i<16;i++)assert(integrated_sif[i]==block[i]);
  // addiu v0,zero,7
  uint32_t addiu=(9u<<26)|(2u<<16)|7u;
  assert(system.memory.write32(0x1c000000,addiu));assert(system.step_iop(error));assert(system.iop_cpu.gpr[2]==7&&system.iop_cpu.pc==4);
