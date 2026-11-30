@@ -110,6 +110,20 @@ int main() {
     assert(step(c,r(0,0,0,0x0f),ram,sizeof(ram),error));
     assert(c.pc==0x88);
 
+    // Executed MMI subset: verify all decoded packed operations and upper lanes.
+    c.gpr[1]=0x00000002ffffffffULL;c.gpr_hi[1]=0x0000000400000005ULL;
+    c.gpr[2]=0x0000000100000001ULL;c.gpr_hi[2]=0x0000000200000003ULL;
+    c.pc=0x88;
+    assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(3u<<11)|0x08u,ram,sizeof(ram),error));
+    assert(c.gpr[3]==0x0000000300000000ULL&&c.gpr_hi[3]==0x0000000600000008ULL);
+    c.gpr[1]=0x0000000500000005ULL;c.gpr_hi[1]=0x0000000500000005ULL;
+    c.gpr[2]=0x0000000200000002ULL;c.gpr_hi[2]=0x0000000200000002ULL;c.pc=0x8c;
+    assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(4u<<11)|0x09u,ram,sizeof(ram),error));
+    assert(c.gpr[4]==0x0000000300000003ULL&&c.gpr_hi[4]==0x0000000300000003ULL);
+    c.gpr[1]=0xf0f0f0f0f0f0f0f0ULL;c.gpr_hi[1]=c.gpr[1];c.gpr[2]=0x0f0f0f0f0f0f0f0fULL;c.gpr_hi[2]=c.gpr[2];
+    for(unsigned fn=0x29;fn<=0x2c;++fn){c.pc+=4;assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(5u<<11)|fn,ram,sizeof(ram),error));}
+    assert(c.gpr[5]==0xffffffffffffffffULL&&c.gpr_hi[5]==0xffffffffffffffffULL);
+
     std::cout << "EE interpreter tests passed\n";
     return 0;
 }
