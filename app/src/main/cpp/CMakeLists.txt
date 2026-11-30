@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(portcore LANGUAGES CXX)
-add_library(portcore SHARED portcore.cpp r5900_decode.cpp)
+add_library(portcore SHARED portcore.cpp r5900_decode.cpp ee_cpu.cpp)
 target_compile_features(portcore PRIVATE cxx_std_17)
 target_compile_options(portcore PRIVATE -Wall -Wextra -Wpedantic)
