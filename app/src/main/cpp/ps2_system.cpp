@@ -187,8 +187,14 @@ bool Ps2System::write_dma_register(size_t id,DmaRegister reg,uint32_t value,std:
        return gs.consume_gif(payload.data(),payload.size(),sink_error);
       });
    }
+  }else if(id==5 || id==6){
+   channel.busy=false;
+   ok=dma.start_chain(id,channel.tadr,0,memory,error,
+    [this,id,&channel](const std::vector<uint8_t>& payload,std::string& sink_error){
+     return sif.process_chain_payload(payload,memory,id==5,channel.transferred_qwc,sink_error);
+    });
   }else{
-   error="DMA chain device routing is currently implemented for GIF channel 2; SIF chain protocol remains pending";
+   error="DMA chain device endpoint is not implemented for this channel";
   }
  }else if(id==2){
   if((value&1u)==0){error="GIF DMA requires EE-to-GS direction";} 
