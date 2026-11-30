@@ -22,7 +22,7 @@ int main() {
     assert(step(c,r(2,1,3,0x2c),ram,sizeof(ram),error));
     assert(c.gpr[3]==0x200000009ULL && c.gpr[0]==0);
 
-    // Signed byte load and little-endian byte store.
+    // 32-bit operations sign-extend their result into the 64-bit GPR view.\n    c.pc=8;\n    assert(step(c,i(0x0f,0,10,0x8000),ram,sizeof(ram),error));\n    assert(c.gpr[10]==0xffffffff80000000ULL);\n\n    // Signed byte load and little-endian byte store.
     c.gpr[4]=0x80; c.pc=8;
     assert(step(c,i(0x28,0,4,3),ram,sizeof(ram),error));
     c.pc=12;
@@ -30,15 +30,15 @@ int main() {
     assert(c.gpr[5]==0xffffffffffffff80ULL);
 
     // A taken branch executes exactly one delay-slot instruction.
-    c.pc=16; c.gpr[6]=5; c.gpr[7]=5;
+    c.pc=20; c.gpr[6]=5; c.gpr[7]=5;
     assert(step(c,i(0x04,6,7,2),ram,sizeof(ram),error));
-    assert(c.pc==20 && c.delay_pending);
+    assert(c.pc==24 && c.delay_pending);
     assert(step(c,i(0x09,0,8,9),ram,sizeof(ram),error));
-    assert(c.gpr[8]==9 && c.pc==28 && !c.delay_pending);
+    assert(c.gpr[8]==9 && c.pc==32 && !c.delay_pending);
 
     // Out-of-range and misaligned accesses fail without changing PC.
-    c.pc=32; c.gpr[1]=63;
+    c.pc=36; c.gpr[1]=63;
     assert(!step(c,i(0x23,1,9,0),ram,sizeof(ram),error));
-    assert(c.pc==32 && !error.empty());
+    assert(c.pc==36 && !error.empty());
     std::cout << "EE interpreter tests passed\n";
 }
