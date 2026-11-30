@@ -6,7 +6,7 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 
 | Area | Score | Evidence / remaining gap |
 |---|---:|---|
-| EE / R5900 | 5/10 | Integer subset now includes MOVZ/MOVN/SYNC; full 128-bit GPR/MMI, COP units, VU, precise exceptions and interrupts absent |
+| EE / R5900 | 5/10 | Integer subset plus initial decoded/executed 128-bit lane MMI operations PADDW/PSUBW/PAND/POR/PXOR/PNOR; broader MMI, COP/VU and precise exceptions absent |
 | IOP / R3000A | 4/10 | Integer subset, loads/stores, selected COP0, arithmetic overflow exceptions; timers, interrupt controller, kernel and broad instruction coverage absent |
 | Memory map | 5/10 | EE/IOP RAM, aliases and scratchpad window; hardware register map and timing incomplete |
 | ELF / IRX loading | 4/10 | ELF segments, BSS, selected relocations and IRX sections/symbols; full boot/module ABI and ISO integration absent |
@@ -23,7 +23,7 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 
 - Connected ISO9660 SYSTEM.CNF `BOOT2` lookup to executable file loading through `Ps2System::boot_iso`; it mounts the disc image, extracts BOOT2 path, reads the executable and invokes the ELF loader. BIOS/kernel/IOP boot services remain unimplemented, so this is a loader path, not full PS2 boot.
 
-- Initial standalone 128-bit MMI lane primitives (`PADDW`, `PSUBW`, `PAND`, `POR`, `PXOR`, `PNOR`) with a host regression test wired into the Android workflow. This is not yet decoded/integrated into EE CPU state or execution and is not full MMI coverage.
+- Initial standalone 128-bit MMI lane primitives (`PADDW`, `PSUBW`, `PAND`, `POR`, `PXOR`, `PNOR`) with a host regression test wired into the Android workflow. These initial operations are now decoded/executed through the EE interpreter with upper 64-bit lane state and regression coverage; broader MMI coverage remains.
 
 - Added an ISO9660 reader with PVD mounting, root/directory traversal, case-insensitive lookup, ISO version-suffix handling and bounded file extent reads; added a synthetic image regression test and CI compile/run step (CI result pending).
 
