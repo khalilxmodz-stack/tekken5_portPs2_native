@@ -46,6 +46,5 @@ int main(){
  // Minimal IOP addiu instruction at IOP RAM reset vector.
  Ps2System system;uint32_t addiu=(9u<<26)|(0u<<21)|(2u<<16)|7u;
  assert(system.memory.write32(0x1c000000,addiu));assert(system.step_iop(error));assert(system.iop_cpu.gpr[2]==7&&system.iop_cpu.pc==4);
- std::cout<<"PS2 subsystem tests passed
-";
+ std::cout << "PS2 subsystem tests passed" << std::endl;
 }
