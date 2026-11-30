@@ -52,7 +52,7 @@ GS is still a deliberately small functional slice. It does not implement the com
 
 ## Engineering progress
 
-The current engineering coverage estimate is **31%** under the explicit weighted scorecard in [`PROGRESS.md`](PROGRESS.md). This is a subsystem-coverage estimate only: it is not a compatibility percentage, boot-rate, or claim that Tekken 5 runs. The score is reduced by incomplete CPU architecture coverage, SIF/GS hardware behavior, and the absent game boot/runtime path. Update the score only when corresponding regression-tested capabilities land.
+The current engineering coverage estimate is **27%** under the explicit weighted scorecard in [`PROGRESS.md`](PROGRESS.md). This is a subsystem-coverage estimate only: it is not a compatibility percentage, boot-rate, or claim that Tekken 5 runs. The score is reduced by incomplete CPU architecture coverage, SIF/GS hardware behavior, and the absent game boot/runtime path. Update the score only when corresponding regression-tested capabilities land.
 
 ## What this project is not yet
 
