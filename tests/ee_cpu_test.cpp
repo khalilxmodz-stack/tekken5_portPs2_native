@@ -12,6 +12,9 @@ static uint32_t i(unsigned op, unsigned rs, unsigned rt, int imm) {
 static uint32_t r(unsigned rs, unsigned rt, unsigned rd, unsigned fn) {
     return (rs << 21) | (rt << 16) | (rd << 11) | fn;
 }
+static uint32_t mmi(unsigned rs, unsigned rt, unsigned rd, unsigned sa, unsigned fn) {
+    return (0x1cu << 26) | (rs << 21) | (rt << 16) | (rd << 11) | (sa << 6) | fn;
+}
 
 int main() {
     std::string error;
@@ -114,14 +117,17 @@ int main() {
     c.gpr[1]=0x00000002ffffffffULL;c.gpr_hi[1]=0x0000000400000005ULL;
     c.gpr[2]=0x0000000100000001ULL;c.gpr_hi[2]=0x0000000200000003ULL;
     c.pc=0x88;
-    assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(3u<<11)|0x08u,ram,sizeof(ram),error));
+    assert(step(c,mmi(1,2,3,0,0x08),ram,sizeof(ram),error));
     assert(c.gpr[3]==0x0000000300000000ULL&&c.gpr_hi[3]==0x0000000600000008ULL);
     c.gpr[1]=0x0000000500000005ULL;c.gpr_hi[1]=0x0000000500000005ULL;
     c.gpr[2]=0x0000000200000002ULL;c.gpr_hi[2]=0x0000000200000002ULL;c.pc=0x8c;
-    assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(4u<<11)|0x09u,ram,sizeof(ram),error));
+    assert(step(c,mmi(1,2,4,1,0x08),ram,sizeof(ram),error));
     assert(c.gpr[4]==0x0000000300000003ULL&&c.gpr_hi[4]==0x0000000300000003ULL);
     c.gpr[1]=0xf0f0f0f0f0f0f0f0ULL;c.gpr_hi[1]=c.gpr[1];c.gpr[2]=0x0f0f0f0f0f0f0f0fULL;c.gpr_hi[2]=c.gpr[2];
-    for(unsigned fn=0x29;fn<=0x2c;++fn){c.pc+=4;const unsigned rd=fn-0x29u+3u;assert(step(c,(0x1cu<<26)|(1u<<21)|(2u<<16)|(rd<<11)|fn,ram,sizeof(ram),error));}
+    assert(step(c,mmi(1,2,3,18,0x09),ram,sizeof(ram),error)); // PAND
+    c.pc+=4;assert(step(c,mmi(1,2,4,19,0x09),ram,sizeof(ram),error)); // PXOR
+    c.pc+=4;assert(step(c,mmi(1,2,5,18,0x29),ram,sizeof(ram),error)); // POR
+    c.pc+=4;assert(step(c,mmi(1,2,6,19,0x29),ram,sizeof(ram),error)); // PNOR
     assert(c.gpr[3]==0&&c.gpr_hi[3]==0);
     assert(c.gpr[4]==0xffffffffffffffffULL&&c.gpr_hi[4]==0xffffffffffffffffULL);
     assert(c.gpr[5]==0xffffffffffffffffULL&&c.gpr_hi[5]==0xffffffffffffffffULL);
