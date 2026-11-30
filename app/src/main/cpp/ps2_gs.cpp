@@ -127,6 +127,7 @@ void GraphicsSynthesizer::write_register(uint8_t address,uint64_t value) {
         vertex.x=uint16_t(value&0xffff);
         vertex.y=uint16_t((value>>16)&0xffff);
         vertex.z=uint32_t((value>>32)&0xffffff);
+        vertex.u=current_u_; vertex.v=current_v_;
         vertex.r=color_[0]; vertex.g=color_[1];
         vertex.b=color_[2]; vertex.a=color_[3];
         vertices_.push_back(vertex);
@@ -165,7 +166,9 @@ bool GraphicsSynthesizer::consume_gif(const uint8_t* data,size_t bytes,
             const uint32_t rrw=uint32_t(trxreg&0xfffu);
             const uint32_t rrh=uint32_t((trxreg>>32)&0xfffu);
             const bool host_to_local=(regs_[0x53]&3u)==0u;
-            if(host_to_local && dpsm==0u && dbw && rrw && rrh) {
+            const bool transfer_configured=dbw && rrw && rrh;
+            if(host_to_local && transfer_configured) {
+                if(dpsm!=0u){error="GS host-to-local IMAGE currently supports PSMCT32 only";return false;}
                 const uint32_t stride=dbw*64u;
                 const uint64_t base=uint64_t(dbp)*8192u;
                 const size_t pixels=image_bytes/4u;
