@@ -122,6 +122,9 @@ int main(){
  for(size_t n=0;n<16;n++)transfer_gif[image_tag_offset+16+n]=uint8_t(0x40+n);
  assert(transfer_test.consume_gif(transfer_gif.data(),transfer_gif.size(),error));
  const size_t transfer_pixel=2u*8192u+(3u*64u+2u)*4u;
+ std::cerr<<"GS BLT "<<transfer_test.register_value(0x50)<<" POS "<<transfer_test.register_value(0x51)
+          <<" REG "<<transfer_test.register_value(0x52)<<" DIR "<<transfer_test.register_value(0x53)
+          <<" PIX "<<unsigned(transfer_test.vram()[transfer_pixel])<<" BASE "<<unsigned(transfer_test.vram()[0])<<std::endl;
  for(size_t n=0;n<4;n++)assert(transfer_test.vram()[transfer_pixel+n]==0x40+n);
  Ps2System device_dma;
  assert(device_dma.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
