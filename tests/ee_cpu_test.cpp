@@ -60,11 +60,18 @@ int main() {
     assert(step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
     assert(c.gpr[9] == 0x12345678ULL);
 
+    // JALR writes the link register and applies the target after one delay slot.
+    c.pc = 44; c.gpr[10] = 0x60;
+    assert(step(c, r(10, 0, 31, 0x09), ram, sizeof(ram), error));
+    assert(c.gpr[31] == 52 && c.pc == 48 && c.delay_pending);
+    assert(step(c, 0, ram, sizeof(ram), error));
+    assert(c.pc == 0x60 && !c.delay_pending);
+
     // Out-of-range access fails without advancing the program counter.
     c.pc = 44;
     c.gpr[1] = 63;
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
-    assert(c.pc == 44 && !error.empty());
+    assert(c.pc == 0x60 && !error.empty());
 
     std::cout << "EE interpreter tests passed\n";
     return 0;
