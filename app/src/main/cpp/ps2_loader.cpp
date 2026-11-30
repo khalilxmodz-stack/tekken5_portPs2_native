@@ -1,6 +1,7 @@
 #include "ps2_loader.h"
 #include <algorithm>
 #include <limits>
+#include <map>
 namespace ps2 { namespace {
 uint16_t u16(const std::vector<uint8_t>&b,size_t o){return uint16_t(b[o])|(uint16_t(b[o+1])<<8);}
 uint32_t u32(const std::vector<uint8_t>&b,size_t o){return uint32_t(b[o])|(uint32_t(b[o+1])<<8)|(uint32_t(b[o+2])<<16)|(uint32_t(b[o+3])<<24);}
@@ -62,12 +63,12 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
   const Section&r=sh[ri];if(r.type!=9)continue;
   if(r.info>=shnum||r.link>=shnum||sh[r.info].size==0||sh[r.link].type!=2||r.entsize<8||r.size%r.entsize){e="invalid IRX relocation section";return false;}
   const Section&target=sh[r.info];const Section&symtab=sh[r.link];if(symtab.entsize<16||symtab.size%symtab.entsize||symtab.link>=shnum||sh[symtab.link].type!=3){e="invalid IRX symbol table";return false;}
-  const Section&strtab=sh[symtab.link];std::vector<PendingHi> pending[256];
+  const Section&strtab=sh[symtab.link];std::map<uint32_t,std::vector<PendingHi>> pending;
   for(uint32_t ro=0;ro<r.size;ro+=r.entsize){
    const uint32_t off=u32(b,r.offset+ro),riinfo=u32(b,r.offset+ro+4),sym=riinfo>>8,type=riinfo&255;
    if(!range(writes[r.info].bytes.size(),off,4)){e="IRX relocation offset outside target section";return false;}
    if(uint64_t(sym)*symtab.entsize+16>symtab.size){e="IRX relocation symbol index outside table";return false;}
-   const size_t so=symtab.offset+size_t(sym)*symtab.entsize;const uint32_t nameoff=u32(b,so),value=u32(b,so+4);const uint16_t shndx=u16(b,so+14);
+   const size_t so=symtab.offset+size_t(sym)*symtab.entsize;const uint32_t nameoff=u32(b,so),value=u32(b,so+4);const uint16_t shndx=u16(b,so+14);const std::string symbol_name=str_at(b,strtab,nameoff);
    uint32_t S=0;
    if(shndx==0){const std::string name=str_at(b,strtab,nameoff);if(name.empty()||!resolver||!resolver(name,S)){e="unresolved IRX import: "+name;return false;}}
    else if(shndx==0xfff1)S=value;
@@ -78,16 +79,16 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
     case 0:break;
     case 1:put32(writes[r.info].bytes,off,uint32_t(int32_t(int16_t(A))+int32_t(S)));break;
     case 2:put32(writes[r.info].bytes,off,A+S);break;
-    case 4:{uint32_t instr=A;uint32_t target_addr=((P+4)&0xf0000000u)|((instr&0x03ffffffu)<<2);if((S+target_addr)&3){e="unaligned R_MIPS_26 target";return false;}put32(writes[r.info].bytes,off,(instr&0xfc000000u)|(((S+uint32_t(int32_t(A<<6)>>6))>>2)&0x03ffffffu));break;}
-    case 5:pending[sym%256].push_back({off,int32_t(A&0xffffu)<<16});break;
-    case 6:{int32_t low=int16_t(A&0xffffu);for(const auto&hi:pending[sym%256]){uint32_t v=S+uint32_t(hi.addend)+uint32_t(low);uint32_t old=u32(writes[r.info].bytes,hi.offset);put32(writes[r.info].bytes,hi.offset,(old&0xffff0000u)|((v+0x8000u)>>16));}pending[sym%256].clear();put32(writes[r.info].bytes,off,(A&0xffff0000u)|((S+uint32_t(low))&0xffffu));break;}
+    case 4:{uint32_t instr=A;uint32_t addend=(instr&0x03ffffffu)<<2;uint32_t target_addr=S+addend;if((target_addr&3)||((target_addr^ (P+4))&0xf0000000u)){e="R_MIPS_26 target is unaligned or outside jump region";return false;}put32(writes[r.info].bytes,off,(instr&0xfc000000u)|((target_addr>>2)&0x03ffffffu));break;}
+    case 5:pending[sym].push_back({off,int32_t(A&0xffffu)<<16});break;
+    case 6:{int32_t low=int16_t(A&0xffffu);for(const auto&hi:pending[sym]){uint32_t v=S+uint32_t(hi.addend)+uint32_t(low);uint32_t old=u32(writes[r.info].bytes,hi.offset);put32(writes[r.info].bytes,hi.offset,(old&0xffff0000u)|((v+0x8000u)>>16));}pending[sym].clear();put32(writes[r.info].bytes,off,(A&0xffff0000u)|((S+uint32_t(low))&0xffffu));break;}
     default:e="unsupported IRX MIPS relocation type "+std::to_string(type);return false;
    }
   }
-  for(const auto&list:pending)if(!list.empty()){e="IRX HI16 relocation has no matching LO16";return false;}
+  for(const auto&entry:pending)if(!entry.second.empty()){e="IRX HI16 relocation has no matching LO16";return false;}
  }
  // Commit only after every section and relocation has validated.
  for(const auto&w:writes)if(!w.bytes.empty()&&!m.copy_to(w.address,w.bytes.data(),w.bytes.size())){e="IRX section destination is unmapped";return false;}
- info.entry=addresses.empty()?0:addresses[0];return true;
+ info.entry=0;\n for(uint16_t si=0;si<shnum;si++)if(sh[si].type==2&&sh[si].entsize>=16&&sh[si].link<shnum){const Section&st=sh[si];const Section&strings=sh[st.link];for(uint32_t so=0;so+16<=st.size;so+=st.entsize){size_t p=st.offset+so;std::string n=str_at(b,strings,u32(b,p));uint16_t ndx=u16(b,p+14);if((n=="_start"||n=="module_start")&&ndx<shnum&&addresses[ndx]){info.entry=addresses[ndx]+u32(b,p+4);break;}}if(info.entry)break;}\n return true;
 }
 }
