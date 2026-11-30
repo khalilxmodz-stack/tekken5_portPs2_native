@@ -137,15 +137,16 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
             const unsigned lane_count=(d.op==Op::Paddh||d.op==Op::Psubh)?8u:4u;
             for(unsigned lane=0;lane<lane_count;++lane){
                 const unsigned bits=(d.op==Op::Paddh||d.op==Op::Psubh)?16u:32u;
-                const unsigned shift=(lane%4)*bits;
-                const uint64_t source_a=lane<4?c.gpr[d.rs]:c.gpr_hi[d.rs];
-                const uint64_t source_b=lane<4?c.gpr[d.rt]:c.gpr_hi[d.rt];
+                const unsigned shift=bits==16u?(lane%4)*16u:(lane%2)*32u;
+                const uint64_t source_a=bits==16u?(lane<4?c.gpr[d.rs]:c.gpr_hi[d.rs]):(lane<2?c.gpr[d.rs]:c.gpr_hi[d.rs]);
+                const uint64_t source_b=bits==16u?(lane<4?c.gpr[d.rt]:c.gpr_hi[d.rt]):(lane<2?c.gpr[d.rt]:c.gpr_hi[d.rt]);
                 uint32_t x=uint32_t(source_a>>shift),y=uint32_t(source_b>>shift);
                 if(bits==16u){x&=0xffffu;y&=0xffffu;}
                 uint32_t z=0;
                 switch(d.op){case Op::Paddw:z=x+y;break;case Op::Psubw:z=x-y;break;case Op::Paddh:z=(x&0xffffu)+(y&0xffffu);break;case Op::Psubh:z=(x&0xffffu)-(y&0xffffu);break;case Op::Pand:z=x&y;break;case Op::Por:z=x|y;break;case Op::Pxor:z=x^y;break;case Op::Pnor:z=~(x|y);break;default:break;}
                 if(bits==16u)z&=0xffffu;
-                if(lane<4)lo|=uint64_t(z)<<(lane*bits);else hi|=uint64_t(z)<<((lane-4)*bits);
+                if(bits==16u){if(lane<4)lo|=uint64_t(z)<<(lane*16u);else hi|=uint64_t(z)<<((lane-4)*16u);}
+                else {if(lane<2)lo|=uint64_t(z)<<(lane*32u);else hi|=uint64_t(z)<<((lane-2)*32u);}
             }
             c.gpr[d.rd]=lo;c.gpr_hi[d.rd]=hi;break;
         }
