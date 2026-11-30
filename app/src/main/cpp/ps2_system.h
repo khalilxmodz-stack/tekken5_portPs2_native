@@ -25,5 +25,7 @@ public:
  bool load_irx(const std::vector<uint8_t>& image,ImageInfo& info,std::string& error,const ImportResolver& resolver={});
  bool step_iop(std::string& error);
  bool step_ee(std::string& error);
+ bool process_sif_packet(std::string& error);
+ bool submit_gif_from_memory(uint32_t address,size_t bytes,std::string& error);
 };
 }
