@@ -57,26 +57,35 @@ int main(){
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[5]==0xffffff80u);
 
  // A real ET_REL fixture: one allocated .text section and one R_MIPS_32 relocation.
- std::vector<uint8_t> mod(52+6*40+4+43+32+8+8,0);
+ std::vector<uint8_t> mod(52+6*40+4+43+48+14+8,0);
  mod[0]=0x7f;mod[1]='E';mod[2]='L';mod[3]='F';mod[4]=1;mod[5]=1;mod[6]=1;
  put16(mod,16,1);put16(mod,18,8);put32(mod,32,52);put16(mod,46,40);put16(mod,48,6);put16(mod,50,2);
- const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+43, strOff=symOff+32, relOff=strOff+8;
+ const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+43, strOff=symOff+48, relOff=strOff+14;
  put32(mod,textOff,0x10);
  const uint8_t namesTab[]={0,46,116,101,120,116,0,46,115,104,115,116,114,116,97,98,0,46,115,121,109,116,97,98,0,46,115,116,114,116,97,98,0,46,114,101,108,46,116,101,120,116,0};
  for(size_t i=0;i<sizeof(namesTab);i++)mod[namesOff+i]=uint8_t(namesTab[i]);
- const uint8_t stringsTab[]={0,108,111,99,97,108,0};for(size_t i=0;i<sizeof(stringsTab);i++)mod[strOff+i]=uint8_t(stringsTab[i]);
+ const uint8_t stringsTab[]={0,108,111,99,97,108,0,95,115,116,97,114,116,0};for(size_t i=0;i<sizeof(stringsTab);i++)mod[strOff+i]=uint8_t(stringsTab[i]);
  // Section 1: allocatable text, section 2: names, 3: symbols, 4: strings, 5: REL.
  auto section=[&](int n,uint32_t name,uint32_t type,uint32_t flags,uint32_t off,uint32_t size,uint32_t link,uint32_t info,uint32_t align,uint32_t ents){size_t p=52+size_t(n)*40;put32(mod,p,name);put32(mod,p+4,type);put32(mod,p+8,flags);put32(mod,p+16,off);put32(mod,p+20,size);put32(mod,p+24,link);put32(mod,p+28,info);put32(mod,p+32,align);put32(mod,p+36,ents);};
  section(1,1,1,2,uint32_t(textOff),4,0,0,4,0);
  section(2,7,3,0,uint32_t(namesOff),43,0,0,1,0);
- section(3,17,2,0,uint32_t(symOff),32,4,1,4,16);
- section(4,25,3,0,uint32_t(strOff),8,0,0,1,0);
+ section(3,17,2,0,uint32_t(symOff),48,4,1,4,16);
+ section(4,25,3,0,uint32_t(strOff),14,0,0,1,0);
  section(5,33,9,0,uint32_t(relOff),8,3,1,4,8);
- put32(mod,symOff+16,1);put32(mod,symOff+20,0x20);put16(mod,symOff+30,1);
+ put32(mod,symOff+16,1);put32(mod,symOff+20,0x20);put16(mod,symOff+30,1);put32(mod,symOff+32,7);put16(mod,symOff+46,1);
  put32(mod,relOff,0);put32(mod,relOff+4,(1u<<8)|2u);
  ImageInfo moduleInfo;std::string moduleError;assert(inspect_elf_irx(mod,moduleInfo,moduleError));
  assert(load_elf_irx(mod,mem,moduleInfo,moduleError));assert(moduleInfo.sections.size()==1);
- uint32_t relocated=0;assert(mem.read32(0x1c001000,relocated));assert(relocated==0x1c001030);
+ uint32_t relocated=0;assert(mem.read32(0x1c001000,relocated));assert(relocated==0x1c001030);\n Ps2System moduleSystem;ImageInfo loadedModule;std::string loadError;assert(moduleSystem.load_irx(mod,loadedModule,loadError));assert(moduleSystem.iop_cpu.pc==0x1000);
+
+ // IOP signed multiply, MFLO, and syscall exception state.
+ assert(system.memory.write32(0x1c00001c,(4u<<21)|(2u<<16)|0x18u));
+ assert(system.step_iop(error));assert(system.iop_cpu.lo==0xfffffc80u);
+ assert(system.memory.write32(0x1c000020,(6u<<11)|0x12u));
+ assert(system.step_iop(error));assert(system.iop_cpu.gpr[6]==0xfffffc80u);
+ assert(system.memory.write32(0x1c000024,0x0000000cu));
+ assert(system.step_iop(error));assert(system.iop_cpu.pc==0x80000080u);
+ assert(system.iop_cpu.cop0[14]==36u&&((system.iop_cpu.cop0[13]>>2)&31u)==8u);
 
  std::cout << "PS2 subsystem tests passed" << std::endl;
 }
