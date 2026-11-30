@@ -93,7 +93,7 @@ int main(){
  uint8_t texture_seed[32]{};
  auto seed_tag=uint64_t(1u)|(1ULL<<15)|(2ULL<<58);
  for(int n=0;n<8;n++)texture_seed[n]=uint8_t(seed_tag>>(8*n));
- texture_seed[16]=0xff;texture_seed[19]=0xff; // opaque blue texel in little-endian RGBA
+ texture_seed[18]=0xff;texture_seed[19]=0xff; // opaque blue texel in little-endian RGBA
  assert(texture_test.consume_gif(texture_seed,sizeof(texture_seed),error));
  std::vector<uint8_t> textured_gif(16+11*16,0);
  put64(textured_gif,0,11u|(1u<<15)|(1ULL<<60));put64(textured_gif,8,0x0e);
