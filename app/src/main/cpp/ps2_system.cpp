@@ -1,28 +1,101 @@
 #include "ps2_system.h"
+#include <cstdint>
 namespace ps2 {
-bool Ps2System::load_elf(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e){if(!load_elf_irx(image,memory,info,e))return false;ee_cpu.pc=info.entry;ee_cpu.halted=false;return true;}
+bool Ps2System::load_elf(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e){
+ if(!load_elf_irx(image,memory,info,e))return false;
+ ee_cpu.pc=info.entry;ee_cpu.halted=false;return true;
+}
 bool Ps2System::step_ee(std::string&e){
- uint32_t instruction=0;if(!memory.read32(ee_cpu.pc,instruction)){e=memory.last_error();return false;}
- // EE data operations in this first system bridge address the EE RAM window.
+ uint32_t instruction=0;
+ if(!memory.read32(ee_cpu.pc,instruction)){e=memory.last_error();return false;}
  return ee::step(ee_cpu,instruction,memory.ee_ram_data(),memory.ee_ram_size(),e);
 }
 bool Ps2System::step_iop(std::string&e){
- if(iop_cpu.halted){e="IOP is halted";return false;}uint32_t w=0;if(!memory.read32(0x1c000000u+iop_cpu.pc,w)){e=memory.last_error();return false;}
- uint32_t op=w>>26,rs=(w>>21)&31,rt=(w>>16)&31,rd=(w>>11)&31,fn=w&63;int32_t imm=int16_t(w);uint32_t next=iop_cpu.pc+4;
+ if(iop_cpu.halted){e="IOP is halted";return false;}
+ uint32_t w=0;
+ if(!memory.read32(0x1c000000u+iop_cpu.pc,w)){e=memory.last_error();return false;}
+ const uint32_t op=w>>26,rs=(w>>21)&31,rt=(w>>16)&31,rd=(w>>11)&31,sa=(w>>6)&31,fn=w&63;
+ const int32_t simm=static_cast<int16_t>(w);
+ const uint32_t uimm=w&0xffffu,old_pc=iop_cpu.pc;
+ const bool completing_delay=iop_cpu.delay_pending;
+ const uint32_t delayed_target=iop_cpu.delayed_target;
+ uint32_t next=old_pc+4,branch_target=0;
+ bool schedule=false;
+ const uint32_t a=iop_cpu.gpr[rs],b=iop_cpu.gpr[rt];
+ auto load=[&](uint32_t address,size_t width,uint32_t& value)->bool{
+  uint8_t bytes[4]{};
+  if(!memory.copy_from(0x1c000000u+address,bytes,width)){e=memory.last_error();return false;}
+  value=0;for(size_t n=0;n<width;n++)value|=uint32_t(bytes[n])<<(8*n);return true;
+ };
+ auto store=[&](uint32_t address,size_t width,uint32_t value)->bool{
+  uint8_t bytes[4]{};for(size_t n=0;n<width;n++)bytes[n]=uint8_t(value>>(8*n));
+  if(!memory.copy_to(0x1c000000u+address,bytes,width)){e=memory.last_error();return false;}return true;
+ };
  switch(op){
- case 0: if(w==0)break;switch(fn){case 0x21:iop_cpu.gpr[rd]=iop_cpu.gpr[rs]+iop_cpu.gpr[rt];break;case 0x23:iop_cpu.gpr[rd]=iop_cpu.gpr[rs]-iop_cpu.gpr[rt];break;case 0x24:iop_cpu.gpr[rd]=iop_cpu.gpr[rs]&iop_cpu.gpr[rt];break;case 0x25:iop_cpu.gpr[rd]=iop_cpu.gpr[rs]|iop_cpu.gpr[rt];break;case 0x08:next=iop_cpu.gpr[rs];break;default:e="unsupported IOP R3000 instruction";return false;}break;
- case 0x09:iop_cpu.gpr[rt]=iop_cpu.gpr[rs]+imm;break;
- case 0x0c:iop_cpu.gpr[rt]=iop_cpu.gpr[rs]&(w&0xffff);break;
- case 0x0d:iop_cpu.gpr[rt]=iop_cpu.gpr[rs]|(w&0xffff);break;
- case 0x0f:iop_cpu.gpr[rt]=(w&0xffff)<<16;break;
- case 0x23:{uint32_t v;if(!memory.read32(0x1c000000u+iop_cpu.gpr[rs]+imm,v)){e=memory.last_error();return false;}iop_cpu.gpr[rt]=v;break;}
- case 0x2b:if(!memory.write32(0x1c000000u+iop_cpu.gpr[rs]+imm,iop_cpu.gpr[rt])){e=memory.last_error();return false;}break;
- case 0x04:if(iop_cpu.gpr[rs]==iop_cpu.gpr[rt])next+=imm*4;break;
- case 0x05:if(iop_cpu.gpr[rs]!=iop_cpu.gpr[rt])next+=imm*4;break;
- case 0x02:next=((iop_cpu.pc+4)&0xf0000000u)|((w&0x03ffffffu)<<2);break;
- case 0x03:iop_cpu.gpr[31]=iop_cpu.pc+8;next=((iop_cpu.pc+4)&0xf0000000u)|((w&0x03ffffffu)<<2);break;
- default:e="unsupported IOP R3000 opcode";return false;
+ case 0:
+  switch(fn){
+   case 0x00:iop_cpu.gpr[rd]=b<<sa;break;
+   case 0x02:iop_cpu.gpr[rd]=b>>sa;break;
+   case 0x03:iop_cpu.gpr[rd]=uint32_t(int32_t(b)>>sa);break;
+   case 0x04:iop_cpu.gpr[rd]=b<<(a&31);break;
+   case 0x06:iop_cpu.gpr[rd]=b>>(a&31);break;
+   case 0x07:iop_cpu.gpr[rd]=uint32_t(int32_t(b)>>(a&31));break;
+   case 0x08:schedule=true;branch_target=a;break;
+   case 0x09:iop_cpu.gpr[rd?rd:31]=old_pc+8;schedule=true;branch_target=a;break;
+   case 0x21:iop_cpu.gpr[rd]=a+b;break;
+   case 0x23:iop_cpu.gpr[rd]=a-b;break;
+   case 0x24:iop_cpu.gpr[rd]=a&b;break;
+   case 0x25:iop_cpu.gpr[rd]=a|b;break;
+   case 0x26:iop_cpu.gpr[rd]=a^b;break;
+   case 0x27:iop_cpu.gpr[rd]=~(a|b);break;
+   case 0x2a:iop_cpu.gpr[rd]=int32_t(a)<int32_t(b);break;
+   case 0x2b:iop_cpu.gpr[rd]=a<b;break;
+   default:e="unsupported IOP SPECIAL instruction";return false;
+  }break;
+ case 0x01:
+  if(rt==0x00&&int32_t(a)<0){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}
+  else if(rt==0x01&&int32_t(a)>=0){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}
+  else {e="unsupported IOP REGIMM branch";return false;}break;
+ case 0x02:case 0x03:
+  if(op==0x03)iop_cpu.gpr[31]=old_pc+8;
+  schedule=true;branch_target=((old_pc+4)&0xf0000000u)|((w&0x03ffffffu)<<2);break;
+ case 0x04:case 0x05:case 0x06:case 0x07:{
+  bool take=op==0x04?a==b:op==0x05?a!=b:op==0x06?int32_t(a)<=0:int32_t(a)>0;
+  if(take){schedule=true;branch_target=old_pc+4+uint32_t(simm*4);}break;
  }
- iop_cpu.gpr[0]=0;iop_cpu.pc=next;iop_cpu.instructions++;return true;
+ case 0x08:iop_cpu.gpr[rt]=a+uint32_t(simm);break;
+ case 0x09:iop_cpu.gpr[rt]=a+uint32_t(simm);break;
+ case 0x0a:iop_cpu.gpr[rt]=int32_t(a)<simm;break;
+ case 0x0b:iop_cpu.gpr[rt]=a<uint32_t(simm);break;
+ case 0x0c:iop_cpu.gpr[rt]=a&uimm;break;
+ case 0x0d:iop_cpu.gpr[rt]=a|uimm;break;
+ case 0x0e:iop_cpu.gpr[rt]=a^uimm;break;
+ case 0x0f:iop_cpu.gpr[rt]=uimm<<16;break;
+ case 0x20:case 0x24:case 0x21:case 0x25:case 0x23:{
+  const size_t width=(op==0x20||op==0x24)?1:(op==0x21||op==0x25)?2:4;
+  if((width==2&&(a+uint32_t(simm))&1)||(width==4&&(a+uint32_t(simm))&3)){e="unaligned IOP load";return false;}
+  uint32_t value=0;if(!load(a+uint32_t(simm),width,value))return false;
+  if(op==0x20)value=uint32_t(int32_t(int8_t(value)));
+  if(op==0x21)value=uint32_t(int32_t(int16_t(value)));
+  iop_cpu.gpr[rt]=value;break;
+ }
+ case 0x28:case 0x29:case 0x2b:{
+  const size_t width=op==0x28?1:op==0x29?2:4;
+  const uint32_t address=a+uint32_t(simm);
+  if((width==2&&(address&1))||(width==4&&(address&3))){e="unaligned IOP store";return false;}
+  if(!store(address,width,b))return false;break;
+ }
+ default:e="unsupported IOP opcode";return false;
+ }
+ iop_cpu.gpr[0]=0;
+ iop_cpu.delay_pending=false;
+ if(completing_delay){
+  if(schedule){e="control transfer in IOP branch delay slot is unsupported";return false;}
+  iop_cpu.pc=delayed_target;
+ }else if(schedule){
+  iop_cpu.delay_pending=true;iop_cpu.delayed_target=branch_target;iop_cpu.pc=next;
+ }else iop_cpu.pc=next;
+ ++iop_cpu.instructions;
+ return true;
 }
 }
