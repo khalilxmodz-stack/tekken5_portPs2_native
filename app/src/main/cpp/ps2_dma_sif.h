@@ -52,6 +52,10 @@ public:
     // Process exactly one queued SIF packet. Failed transfers are reported and
     // the packet is consumed, matching a completed (but failed) software request.
     bool process_one(MemoryBus& memory, SifPacket& processed, std::string& error);
+    // Chain payload consists of bounded 16-byte SIF descriptors: command,size,source,destination.
+    // Channel 5 is EE-to-IOP; channel 6 is IOP-to-EE.
+    bool process_chain_payload(const std::vector<uint8_t>& payload, MemoryBus& memory,
+                               bool ee_to_iop, uint64_t& transferred_qwc, std::string& error);
 private:
     std::deque<SifPacket> fifo_;
 };
