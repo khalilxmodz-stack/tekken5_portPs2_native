@@ -91,6 +91,14 @@ int main() {
     assert(step(c, i(0x2e, 1, 10, 3), ram, sizeof(ram), error));
     assert(ram[32]==0xdd && ram[33]==0xcc && ram[34]==0xbb && ram[35]==0x44);
 
+    // EE 64-bit shifts with a 32-bit shift amount encoded in the instruction.
+    c.gpr[2]=1;c.pc=0x74;
+    assert(step(c,r(0,2,11,0x3c)|(1u<<6),ram,sizeof(ram),error));
+    assert(c.gpr[11]==0x100000000ULL);
+    c.gpr[2]=0x8000000000000000ULL;c.pc=0x78;
+    assert(step(c,r(0,2,12,0x3f)|(1u<<6),ram,sizeof(ram),error));
+    assert(c.gpr[12]==0xffffffff80000000ULL);
+
     std::cout << "EE interpreter tests passed\n";
     return 0;
 }
