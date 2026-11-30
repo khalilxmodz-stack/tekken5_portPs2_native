@@ -31,6 +31,33 @@ bool copy_qwc(MemoryBus& bus, uint32_t source, uint32_t& destination,
 }
 }
 
+bool DmaController::write_register(size_t id,DmaRegister reg,uint32_t value,std::string& error) {
+    if(id>=kChannels){error="invalid DMA channel";return false;}
+    auto& c=channels_[id];
+    switch(reg){
+        case DmaRegister::CHCR: c.chcr=value; c.complete=false; c.irq=false; break;
+        case DmaRegister::MADR: c.madr=value; break;
+        case DmaRegister::QWC: c.qwc=value; break;
+        case DmaRegister::TADR: c.tadr=value; break;
+    }
+    return true;
+}
+uint32_t DmaController::read_register(size_t id,DmaRegister reg) const {
+    const auto& c=channels_.at(id);
+    switch(reg){
+        case DmaRegister::CHCR:return c.chcr;
+        case DmaRegister::MADR:return c.madr;
+        case DmaRegister::QWC:return c.qwc;
+        case DmaRegister::TADR:return c.tadr;
+    }
+    return 0;
+}
+void DmaController::finish_device_transfer(size_t id,bool success,bool irq) {
+    auto& c=channels_.at(id);
+    c.busy=false;c.complete=success;c.irq=success&&irq;
+    c.chcr&=~0x100u;
+    if(success)c.qwc=0;
+}
 bool DmaController::start_normal(size_t id,uint32_t src,uint32_t dst,
                                  uint32_t qwc,MemoryBus& bus,std::string& error) {
     if (id>=kChannels) { error="invalid DMA channel"; return false; }
