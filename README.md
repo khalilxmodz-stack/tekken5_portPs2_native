@@ -39,10 +39,10 @@ Important DMA/SIF limits:
 
 - GIF PACKED, REGLIST and IMAGE stream parsing with bounds checks and A+D register addressing.
 - GS register storage, basic RGBAQ and XYZ vertex capture, and 4 MiB local-memory backing.
-- Basic triangle-list rasterization for PSMCT32 into a configured FRAME_1 buffer, clipped by SCISSOR_1 and using XYOFFSET_1.
+- Basic triangle-list rasterization for PSMCT32 into FRAME_1, clipped by SCISSOR_1 and using XYOFFSET_1; optional PSMZ32 depth compare/write for the same pixel coordinates.
 - GIF stream submission from EE memory and GIF DMA channel 2 are connected to the GS parser/rasterizer.
 
-GS is still a deliberately small functional slice. It does not implement the complete GS register set, all primitive topologies, texture sampling, CLUTs, blending/alpha tests, depth buffering, frame formats, swizzling, display timing, SIGNAL/FINISH/LABEL behavior, or cycle-accurate GIF/GS synchronization. IMAGE mode currently copies payload to the beginning of local memory rather than implementing all GS BITBLTBUF/TRXPOS/TRXREG/TRXDIR transfer semantics.
+GS is still a deliberately small functional slice. It does not implement the complete GS register set, all primitive topologies, texture sampling, CLUTs, blending/alpha tests, additional depth formats/tests, frame formats, swizzling, display timing, SIGNAL/FINISH/LABEL behavior, or cycle-accurate GIF/GS synchronization. IMAGE mode currently copies payload to the beginning of local memory rather than implementing all GS BITBLTBUF/TRXPOS/TRXREG/TRXDIR transfer semantics.
 
 ### Android application and tests
 
@@ -52,7 +52,7 @@ GS is still a deliberately small functional slice. It does not implement the com
 
 ## Engineering progress
 
-The current engineering coverage estimate is **30%** under the explicit weighted scorecard in [`PROGRESS.md`](PROGRESS.md). This is a subsystem-coverage estimate only: it is not a compatibility percentage, boot-rate, or claim that Tekken 5 runs. The score is reduced by incomplete CPU architecture coverage, SIF/GS hardware behavior, and the absent game boot/runtime path. Update the score only when corresponding regression-tested capabilities land.
+The current engineering coverage estimate is **31%** under the explicit weighted scorecard in [`PROGRESS.md`](PROGRESS.md). This is a subsystem-coverage estimate only: it is not a compatibility percentage, boot-rate, or claim that Tekken 5 runs. The score is reduced by incomplete CPU architecture coverage, SIF/GS hardware behavior, and the absent game boot/runtime path. Update the score only when corresponding regression-tested capabilities land.
 
 ## What this project is not yet
 
