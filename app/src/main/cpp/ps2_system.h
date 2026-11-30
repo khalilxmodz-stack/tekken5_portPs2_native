@@ -3,6 +3,7 @@
 #include "ps2_dma_sif.h"
 #include "ps2_gs.h"
 #include "ps2_loader.h"
+#include <cstddef>
 #include <cstdint>
 #include <string>
 namespace ps2 {
