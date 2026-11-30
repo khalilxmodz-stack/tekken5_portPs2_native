@@ -57,10 +57,10 @@ int main(){
  assert(system.step_iop(error));assert(system.iop_cpu.gpr[5]==0xffffff80u);
 
  // A real ET_REL fixture: one allocated .text section and one R_MIPS_32 relocation.
- std::vector<uint8_t> mod(52+6*40+4+40+32+8+8,0);
+ std::vector<uint8_t> mod(52+6*40+4+43+32+8+8,0);
  mod[0]=0x7f;mod[1]='E';mod[2]='L';mod[3]='F';mod[4]=1;mod[5]=1;mod[6]=1;
  put16(mod,16,1);put16(mod,18,8);put32(mod,32,52);put16(mod,46,40);put16(mod,48,6);put16(mod,50,2);
- const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+40, strOff=symOff+32, relOff=strOff+8;
+ const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+43, strOff=symOff+32, relOff=strOff+8;
  put32(mod,textOff,0x10);
  const char namesTab[]="\\0.text\\0.shstrtab\\0.symtab\\0.strtab\\0.rel.text\\0";
  for(size_t i=0;i<sizeof(namesTab)-1;i++)mod[namesOff+i]=uint8_t(namesTab[i]);
@@ -68,7 +68,7 @@ int main(){
  // Section 1: allocatable text, section 2: names, 3: symbols, 4: strings, 5: REL.
  auto section=[&](int n,uint32_t name,uint32_t type,uint32_t flags,uint32_t off,uint32_t size,uint32_t link,uint32_t info,uint32_t align,uint32_t ents){size_t p=52+size_t(n)*40;put32(mod,p,name);put32(mod,p+4,type);put32(mod,p+8,flags);put32(mod,p+16,off);put32(mod,p+20,size);put32(mod,p+24,link);put32(mod,p+28,info);put32(mod,p+32,align);put32(mod,p+36,ents);};
  section(1,1,1,2,uint32_t(textOff),4,0,0,4,0);
- section(2,7,3,0,uint32_t(namesOff),40,0,0,1,0);
+ section(2,7,3,0,uint32_t(namesOff),43,0,0,1,0);
  section(3,17,2,0,uint32_t(symOff),32,4,1,4,16);
  section(4,25,3,0,uint32_t(strOff),8,0,0,1,0);
  section(5,33,9,0,uint32_t(relOff),8,3,1,4,8);
