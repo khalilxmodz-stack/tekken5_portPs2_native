@@ -58,7 +58,7 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
   if(s.type!=8){if(!range(b.size(),s.offset,s.size)){e="IRX section data outside file";return false;}std::copy(b.begin()+s.offset,b.begin()+s.offset+s.size,writes[i].bytes.begin());}
   cursor+=s.size;info.sections.push_back({str_at(b,names,s.name),addresses[i],s.size,s.flags});
  }
- struct PendingHi{size_t offset;int32_t addend;}; 
+ struct PendingHi{size_t offset;uint32_t addend;}; 
  for(uint16_t ri=0;ri<shnum;ri++){
   const Section&r=sh[ri];if(r.type!=9)continue;
   if(r.info>=shnum||r.link>=shnum||sh[r.info].size==0||sh[r.link].type!=2||r.entsize<8||r.size%r.entsize){e="invalid IRX relocation section";return false;}
@@ -80,7 +80,7 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
     case 1:put32(writes[r.info].bytes,off,uint32_t(int32_t(int16_t(A))+int32_t(S)));break;
     case 2:put32(writes[r.info].bytes,off,A+S);break;
     case 4:{uint32_t instr=A;uint32_t addend=(instr&0x03ffffffu)<<2;uint32_t target_addr=S+addend;if((target_addr&3)||((target_addr^ (P+4))&0xf0000000u)){e="R_MIPS_26 target is unaligned or outside jump region";return false;}put32(writes[r.info].bytes,off,(instr&0xfc000000u)|((target_addr>>2)&0x03ffffffu));break;}
-    case 5:pending[sym].push_back({off,int32_t(A&0xffffu)<<16});break;
+    case 5:pending[sym].push_back({off,(A&0xffffu)<<16});break;
     case 6:{int32_t low=int16_t(A&0xffffu);for(const auto&hi:pending[sym]){uint32_t v=S+uint32_t(hi.addend)+uint32_t(low);uint32_t old=u32(writes[r.info].bytes,hi.offset);put32(writes[r.info].bytes,hi.offset,(old&0xffff0000u)|((v+0x8000u)>>16));}pending[sym].clear();put32(writes[r.info].bytes,off,(A&0xffff0000u)|((S+uint32_t(low))&0xffffu));break;}
     default:e="unsupported IRX MIPS relocation type "+std::to_string(type);return false;
    }
