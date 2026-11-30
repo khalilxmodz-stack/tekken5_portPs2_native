@@ -6,10 +6,14 @@ on:
 permissions:
  contents: read
 jobs:
- build:
+ test-and-build:
   runs-on: ubuntu-latest
   steps:
    - uses: actions/checkout@v4
+   - name: Test EE interpreter on host
+     run: |
+      c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -Iapp/src/main/cpp app/src/main/cpp/ee_cpu.cpp tests/ee_cpu_test.cpp -o /tmp/ee_cpu_test
+      /tmp/ee_cpu_test
    - uses: actions/setup-java@v4
      with:
       distribution: temurin
