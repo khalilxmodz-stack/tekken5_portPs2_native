@@ -47,6 +47,13 @@ int main() {
     assert(step(c, i(0x09, 0, 8, 9), ram, sizeof(ram), error));
     assert(c.gpr[8] == 9 && c.pc == 32 && !c.delay_pending);
 
+    // 32-bit multiply and MFLO use the EE HI/LO state.
+    c.gpr[1] = 7; c.gpr[2] = 6; c.pc = 32;
+    assert(step(c, r(1, 2, 0, 0x18), ram, sizeof(ram), error));
+    assert(c.lo == 42 && c.hi == 0);
+    assert(step(c, r(0, 0, 9, 0x12), ram, sizeof(ram), error));
+    assert(c.gpr[9] == 42);
+
     // KSEG0 cached aliases translate to physical EE RAM.
     ram[16] = 0x78; ram[17] = 0x56; ram[18] = 0x34; ram[19] = 0x12;
     c.pc = 40; c.gpr[1] = 0x80000010ULL;
@@ -54,7 +61,7 @@ int main() {
     assert(c.gpr[9] == 0x12345678ULL);
 
     // Out-of-range access fails without advancing the program counter.
-    c.pc = 40;
+    c.pc = 44;
     c.gpr[1] = 63;
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
     assert(c.pc == 44 && !error.empty());
