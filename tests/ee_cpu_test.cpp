@@ -133,6 +133,14 @@ int main() {
     assert(c.gpr[5]==0xffffffffffffffffULL&&c.gpr_hi[5]==0xffffffffffffffffULL);
     assert(c.gpr[6]==0&&c.gpr_hi[6]==0);
 
+    // Packed halfword MMI operations: eight independent 16-bit lanes.
+    c.gpr[1]=0x0002ffff00010002ULL;c.gpr_hi[1]=0x80007fff0000ffffULL;
+    c.gpr[2]=0x0001000100010001ULL;c.gpr_hi[2]=0x0001000100010001ULL;c.pc=0x90;
+    assert(step(c,mmi(1,2,7,2,0x08),ram,sizeof(ram),error)); // PADDH
+    assert(c.gpr[7]==0x0003000000020003ULL&&c.gpr_hi[7]==0x8000800000010000ULL);
+    c.pc=0x94;assert(step(c,mmi(1,2,8,3,0x08),ram,sizeof(ram),error)); // PSUBH
+    assert(c.gpr[8]==0x0001fffe00000001ULL&&c.gpr_hi[8]==0x7fff7ffe0000fffeULL);
+
     std::cout << "EE interpreter tests passed\n";
     return 0;
 }
