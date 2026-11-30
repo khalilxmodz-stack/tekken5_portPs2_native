@@ -74,7 +74,7 @@ int main(){
  // Device-facing DMA register path: EE DMA channel 2 feeds the GS GIF parser.
  std::vector<uint8_t> triangle_gif(16+7*16,0);
  auto put64=[](std::vector<uint8_t>&v,size_t p,uint64_t x){for(int n=0;n<8;n++)v[p+size_t(n)]=uint8_t(x>>(8*n));};
- put64(triangle_gif,0,7u|(1u<<15));put64(triangle_gif,8,0x0e);
+ put64(triangle_gif,0,7u|(1u<<15)|(1ULL<<60));put64(triangle_gif,8,0x0e);
  const uint64_t gs_values[]={uint64_t(1u<<16),uint64_t(63u<<16)|(uint64_t(63u)<<48),3u,0xff0000ffu,
   uint64_t(256u)|(uint64_t(256u)<<16),uint64_t(768u)|(uint64_t(256u)<<16),uint64_t(256u)|(uint64_t(768u)<<16)};
  const uint64_t gs_regs[]={0x4c,0x40,0x00,0x01,0x05,0x05,0x05};
