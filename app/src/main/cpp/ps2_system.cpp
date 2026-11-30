@@ -1,11 +1,40 @@
 #include "ps2_system.h"
 #include <cstdint>
+#include <cctype>
+#include <string>
 #include <limits>
 #include <vector>
 namespace ps2 {
 bool Ps2System::load_elf(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e){
  if(!load_elf_irx(image,memory,info,e))return false;
  ee_cpu.pc=info.entry;ee_cpu.halted=false;return true;
+}
+bool Ps2System::boot_iso(const std::vector<uint8_t>& image,ImageInfo& info,std::string& e){
+ Iso9660 disc(image);
+ if(!disc.mount(e))return false;
+ std::vector<uint8_t> cnf;
+ if(!disc.read_file("SYSTEM.CNF",cnf,e))return false;
+ std::string text(cnf.begin(),cnf.end()),boot_path;
+ size_t pos=0;
+ while(pos<text.size()){
+  size_t end=text.find_first_of("\\r\\n",pos);if(end==std::string::npos)end=text.size();
+  std::string line=text.substr(pos,end-pos);pos=end+1;
+  size_t eq=line.find('=');if(eq==std::string::npos)continue;
+  std::string key=line.substr(0,eq);for(char&ch:key)ch=char(std::toupper(static_cast<unsigned char>(ch)));
+  if(key.find("BOOT2")==std::string::npos)continue;
+  boot_path=line.substr(eq+1);while(!boot_path.empty()&&(boot_path.front()==' '||boot_path.front()=='\\t'))boot_path.erase(boot_path.begin());
+  while(!boot_path.empty()&&(boot_path.back()==' '||boot_path.back()=='\\t'||boot_path.back()=='\\r'))boot_path.pop_back();
+  if(!boot_path.empty()&&(boot_path.front()=='"'||boot_path.front()=='\\''))boot_path.erase(boot_path.begin());
+  if(!boot_path.empty()&&(boot_path.back()=='"'||boot_path.back()=='\\''))boot_path.pop_back();
+  break;
+ }
+ if(boot_path.empty()){e="SYSTEM.CNF has no BOOT2 entry";return false;}
+ size_t colon=boot_path.find(':');if(colon!=std::string::npos)boot_path.erase(0,colon+1);
+ while(!boot_path.empty()&&(boot_path.front()=='\\'||boot_path.front()=='/'))boot_path.erase(boot_path.begin());
+ std::vector<uint8_t> executable;
+ if(!disc.read_file(boot_path,executable,e))return false;
+ if(!load_elf(executable,info,e))return false;
+ iop_cpu=IopState{};return true;
 }
 bool Ps2System::load_irx(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e,const ImportResolver&resolver){
  if(!load_elf_irx(image,memory,info,e,resolver))return false;
