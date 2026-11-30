@@ -62,9 +62,9 @@ int main(){
  put16(mod,16,1);put16(mod,18,8);put32(mod,32,52);put16(mod,46,40);put16(mod,48,6);put16(mod,50,2);
  const size_t textOff=52+6*40, namesOff=textOff+4, symOff=namesOff+43, strOff=symOff+32, relOff=strOff+8;
  put32(mod,textOff,0x10);
- const char namesTab[]="\\0.text\\0.shstrtab\\0.symtab\\0.strtab\\0.rel.text\\0";
- for(size_t i=0;i<sizeof(namesTab)-1;i++)mod[namesOff+i]=uint8_t(namesTab[i]);
- const char stringsTab[]="\\0local\\0";for(size_t i=0;i<sizeof(stringsTab)-1;i++)mod[strOff+i]=uint8_t(stringsTab[i]);
+ const uint8_t namesTab[]={0,46,116,101,120,116,0,46,115,104,115,116,114,116,97,98,0,46,115,121,109,116,97,98,0,46,115,116,114,116,97,98,0,46,114,101,108,46,116,101,120,116,0};
+ for(size_t i=0;i<sizeof(namesTab);i++)mod[namesOff+i]=uint8_t(namesTab[i]);
+ const uint8_t stringsTab[]={0,108,111,99,97,108,0};for(size_t i=0;i<sizeof(stringsTab);i++)mod[strOff+i]=uint8_t(stringsTab[i]);
  // Section 1: allocatable text, section 2: names, 3: symbols, 4: strings, 5: REL.
  auto section=[&](int n,uint32_t name,uint32_t type,uint32_t flags,uint32_t off,uint32_t size,uint32_t link,uint32_t info,uint32_t align,uint32_t ents){size_t p=52+size_t(n)*40;put32(mod,p,name);put32(mod,p+4,type);put32(mod,p+8,flags);put32(mod,p+16,off);put32(mod,p+20,size);put32(mod,p+24,link);put32(mod,p+28,info);put32(mod,p+32,align);put32(mod,p+36,ents);};
  section(1,1,1,2,uint32_t(textOff),4,0,0,4,0);
