@@ -62,7 +62,7 @@ Decoded decode(uint32_t w) {
             case 0x2c: d.op = Op::Daddu; break;
             case 0x2e: d.op = Op::Dsubu; break;
             case 0x38: d.op = Op::Dsll; break;
-            case 0x3a: d.op = Op::Dsrl; break;
+            case 0x3a: d.op = Op::Dsrl; break;\n            case 0x3b: d.op = Op::Dsra; break;\n            case 0x14: d.op = Op::Dsllv; break;\n            case 0x16: d.op = Op::Dsrlv; break;\n            case 0x17: d.op = Op::Dsrav; break;
             default: break;
         }
     } else {
@@ -116,7 +116,10 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
 
     switch (d.op) {
         case Op::Nop: break;
-        case Op::Addiu: c.gpr[d.rt] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rs] + signed_imm)); break;
+        case Op::Addi: case Op::Addiu: c.gpr[d.rt] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rs] + signed_imm)); break;
+        case Op::Slti: c.gpr[d.rt] = static_cast<int64_t>(c.gpr[d.rs]) < signed_imm; break;
+        case Op::Sltiu: c.gpr[d.rt] = c.gpr[d.rs] < static_cast<uint64_t>(signed_imm); break;
+        case Op::Xori: c.gpr[d.rt] = c.gpr[d.rs] ^ d.imm; break;
         case Op::Daddiu: c.gpr[d.rt] = c.gpr[d.rs] + signed_imm; break;
         case Op::Addu: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rs] + c.gpr[d.rt])); break;
         case Op::Subu: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rs] - c.gpr[d.rt])); break;
@@ -125,6 +128,15 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
         case Op::And: c.gpr[d.rd] = c.gpr[d.rs] & c.gpr[d.rt]; break;
         case Op::Or: c.gpr[d.rd] = c.gpr[d.rs] | c.gpr[d.rt]; break;
         case Op::Xor: c.gpr[d.rd] = c.gpr[d.rs] ^ c.gpr[d.rt]; break;
+        case Op::Nor: c.gpr[d.rd] = ~(c.gpr[d.rs] | c.gpr[d.rt]); break;
+        case Op::Mfhi: c.gpr[d.rd] = c.hi; break;
+        case Op::Mthi: c.hi = c.gpr[d.rs]; break;
+        case Op::Mflo: c.gpr[d.rd] = c.lo; break;
+        case Op::Mtlo: c.lo = c.gpr[d.rs]; break;
+        case Op::Mult: { uint64_t p=static_cast<uint64_t>(static_cast<int64_t>(static_cast<int32_t>(c.gpr[d.rs]))*static_cast<int64_t>(static_cast<int32_t>(c.gpr[d.rt]))); c.lo=sign_extend32(static_cast<uint32_t>(p)); c.hi=sign_extend32(static_cast<uint32_t>(p>>32)); break; }
+        case Op::Multu: { uint64_t p=uint64_t(static_cast<uint32_t>(c.gpr[d.rs]))*uint64_t(static_cast<uint32_t>(c.gpr[d.rt])); c.lo=sign_extend32(static_cast<uint32_t>(p)); c.hi=sign_extend32(static_cast<uint32_t>(p>>32)); break; }
+        case Op::Div: { int32_t x=static_cast<int32_t>(c.gpr[d.rs]),y=static_cast<int32_t>(c.gpr[d.rt]); if(y==0){c.lo=x>=0?0xffffffffu:1u;c.hi=sign_extend32(static_cast<uint32_t>(x));}else if(x==std::numeric_limits<int32_t>::min()&&y==-1){c.lo=sign_extend32(static_cast<uint32_t>(x));c.hi=0;}else{c.lo=sign_extend32(static_cast<uint32_t>(x/y));c.hi=sign_extend32(static_cast<uint32_t>(x%y));} break; }
+        case Op::Divu: { uint32_t x=static_cast<uint32_t>(c.gpr[d.rs]),y=static_cast<uint32_t>(c.gpr[d.rt]); if(y==0){c.lo=0xffffffffu;c.hi=x;}else{c.lo=sign_extend32(x/y);c.hi=sign_extend32(x%y);} break; }
         case Op::Slt: c.gpr[d.rd] = static_cast<int64_t>(c.gpr[d.rs]) < static_cast<int64_t>(c.gpr[d.rt]); break;
         case Op::Sltu: c.gpr[d.rd] = c.gpr[d.rs] < c.gpr[d.rt]; break;
         case Op::Lui: c.gpr[d.rt] = static_cast<uint64_t>(static_cast<int64_t>(static_cast<int16_t>(d.imm)) * 65536LL); break;
@@ -132,8 +144,16 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
         case Op::Andi: c.gpr[d.rt] = c.gpr[d.rs] & d.imm; break;
         case Op::Sll: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rt]) << d.shamt); break;
         case Op::Srl: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rt]) >> d.shamt); break;
+        case Op::Sra: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(static_cast<int32_t>(c.gpr[d.rt]) >> d.shamt)); break;
+        case Op::Sllv: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rt]) << (c.gpr[d.rs]&31)); break;
+        case Op::Srlv: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(c.gpr[d.rt]) >> (c.gpr[d.rs]&31)); break;
+        case Op::Srav: c.gpr[d.rd] = sign_extend32(static_cast<uint32_t>(static_cast<int32_t>(c.gpr[d.rt]) >> (c.gpr[d.rs]&31))); break;
         case Op::Dsll: c.gpr[d.rd] = c.gpr[d.rt] << d.shamt; break;
         case Op::Dsrl: c.gpr[d.rd] = c.gpr[d.rt] >> d.shamt; break;
+        case Op::Dsra: c.gpr[d.rd] = static_cast<uint64_t>(static_cast<int64_t>(c.gpr[d.rt]) >> d.shamt); break;
+        case Op::Dsllv: c.gpr[d.rd] = c.gpr[d.rt] << (c.gpr[d.rs]&63); break;
+        case Op::Dsrlv: c.gpr[d.rd] = c.gpr[d.rt] >> (c.gpr[d.rs]&63); break;
+        case Op::Dsrav: c.gpr[d.rd] = static_cast<uint64_t>(static_cast<int64_t>(c.gpr[d.rt]) >> (c.gpr[d.rs]&63)); break;
         case Op::Jr:
             schedules_branch = true; branch_target = static_cast<uint32_t>(c.gpr[d.rs]); break;
         case Op::J: case Op::Jal:
