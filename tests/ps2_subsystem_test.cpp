@@ -98,7 +98,7 @@ int main(){
  // EE GIF DMA chain mode routes REF payload directly into the GS endpoint.
  Ps2System chain_gif;
  assert(chain_gif.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
- assert(chain_gif.memory.write32(0x23000,10u|(0u<<28))); // REFE, QWC=8
+ assert(chain_gif.memory.write32(0x23000,10u|(0u<<28))); // REFE, QWC=10
  assert(chain_gif.memory.write32(0x23004,0x20000));
  assert(chain_gif.write_dma_register(2,DmaRegister::TADR,0x23000,error));
  assert(chain_gif.write_dma_register(2,DmaRegister::CHCR,0x105u,error));
