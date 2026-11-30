@@ -83,7 +83,8 @@ bool Ps2System::step_iop(std::string&e){
   const size_t width=op==0x28?1:op==0x29?2:4;
   const uint32_t address=a+uint32_t(simm);
   if((width==2&&(address&1))||(width==4&&(address&3))){e="unaligned IOP store";return false;}
-  if(!store(address,width,b))return false;break;
+  if(!store(address,width,b)) return false;
+  break;
  }
  default:e="unsupported IOP opcode";return false;
  }
