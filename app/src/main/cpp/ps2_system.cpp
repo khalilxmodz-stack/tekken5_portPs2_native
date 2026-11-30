@@ -176,7 +176,19 @@ bool Ps2System::write_dma_register(size_t id,DmaRegister reg,uint32_t value,std:
  const uint32_t mode=(value>>2)&3u;
  bool ok=false;
  if(mode!=0){
-  error="DMA chain mode must use the dedicated chain executor; register-triggered chain mode is not yet wired to devices";
+  if(mode!=1){error="unsupported DMA transfer mode";}
+  else if(id==2){
+   if((value&1u)==0){error="GIF chain DMA requires EE-to-GS direction";}
+   else {
+    ok=dma.start_chain(id,channel.tadr,0,memory,error,
+      [this](const std::vector<uint8_t>& payload,std::string& sink_error){
+       if(payload.size()>GraphicsSynthesizer::kVramSize*4u){sink_error="GIF DMA chain exceeds GS stream limit";return false;}
+       return gs.consume_gif(payload.data(),payload.size(),sink_error);
+      });
+   }
+  }else{
+   error="DMA chain device routing is currently implemented for GIF channel 2; SIF chain protocol remains pending";
+  }
  }else if(id==2){
   if((value&1u)==0){error="GIF DMA requires EE-to-GS direction";} 
   else if(channel.qwc>GraphicsSynthesizer::kVramSize/16u){error="GIF DMA QWC exceeds GS transfer limit";}
