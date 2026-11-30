@@ -43,7 +43,23 @@ Decoded decode(uint32_t w) {
     d.imm = static_cast<uint16_t>(w); d.target = w & 0x03ffffffu;
     if (w == 0) { d.op = Op::Nop; return d; }
     if (opcode == 0x1c) {
-        switch(fn){ case 0x08:d.op=Op::Paddw;break; case 0x09:d.op=Op::Psubw;break; case 0x29:d.op=Op::Pand;break; case 0x2a:d.op=Op::Por;break; case 0x2b:d.op=Op::Pxor;break; case 0x2c:d.op=Op::Pnor;break; default:break; }
+        // EE MMI dispatch is split into opcode groups selected by funct,
+        // with each group selecting an operation through sa (bits 10:6).
+        switch (fn) {
+            case 0x08: // MMI0
+                if (d.shamt == 0) d.op = Op::Paddw;
+                else if (d.shamt == 1) d.op = Op::Psubw;
+                break;
+            case 0x09: // MMI2
+                if (d.shamt == 18) d.op = Op::Pand;
+                else if (d.shamt == 19) d.op = Op::Pxor;
+                break;
+            case 0x29: // MMI3
+                if (d.shamt == 18) d.op = Op::Por;
+                else if (d.shamt == 19) d.op = Op::Pnor;
+                break;
+            default: break;
+        }
     } else if (opcode == 0) {
         switch (fn) {
             case 0x00: d.op=Op::Sll; break; case 0x02: d.op=Op::Srl; break;
