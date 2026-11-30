@@ -9,17 +9,19 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 | EE / R5900 | 5/10 | Integer subset now includes MOVZ/MOVN/SYNC; full 128-bit GPR/MMI, COP units, VU, precise exceptions and interrupts absent |
 | IOP / R3000A | 4/10 | Integer subset, loads/stores, selected COP0, arithmetic overflow exceptions; timers, interrupt controller, kernel and broad instruction coverage absent |
 | Memory map | 5/10 | EE/IOP RAM, aliases and scratchpad window; hardware register map and timing incomplete |
-| ELF / IRX loading | 4/10 | ELF segments, BSS, selected relocations and IRX sections/symbols; full boot/module ABI and ISO loader absent |
+| ELF / IRX loading | 4/10 | ELF segments, BSS, selected relocations and IRX sections/symbols; full boot/module ABI and ISO integration absent |
 | DMA | 5/10 | Normal mode and bounded tag walker connected to GIF and SIF channel endpoints; SPR, arbitration and timing absent |
 | SIF | 3/10 | Bidirectional SIF0/SIF1 chain endpoints using bounded 16-byte software descriptors; hardware packet framing, RPC, IOP-side DMA and interrupts absent |
 | GS / GIF | 3/10 | GIF parsing, PSMCT32 triangles, nearest PSMCT32 textures, PSMZ32 depth and PSMCT32 host-to-local transfer; broader formats and readback absent |
-| Game boot/runtime | 0/10 | No ISO9660 boot flow or PS2 kernel/runtime; Tekken 5 does not boot |
+| Game boot/runtime | 0/10 | ISO9660 reader groundwork exists but is not connected to boot; PS2 BIOS/kernel/runtime absent; Tekken 5 does not boot |
 | Android integration | 2/10 | ARMv7 APK shell and folder selection; no end-to-end game execution |
 | Regression / CI | 4/10 | Host tests and APK build/verification workflow; hardware conformance and broad instruction/device suites absent |
 
 **Total: 30 / 100.**
 
 ## Recently added
+
+- Added an ISO9660 reader with PVD mounting, root/directory traversal, case-insensitive lookup, ISO version-suffix handling and bounded file extent reads; added a synthetic image regression test and CI compile/run step (CI result pending).
 
 - EE DMA channel 2 CHCR chain mode now walks the existing REFE/CNT/NEXT/REF/REFS/CALL/RET/END tag flow, gathers payload segments with a 64 MiB safety ceiling, and submits the complete stream to the GS GIF parser.
 - Added a regression case for a REFE GIF chain ending at the GS rasterizer.
