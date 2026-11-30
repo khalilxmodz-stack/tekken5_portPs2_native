@@ -42,7 +42,9 @@ Decoded decode(uint32_t w) {
     d.rd = (w >> 11) & 31; d.shamt = (w >> 6) & 31;
     d.imm = static_cast<uint16_t>(w); d.target = w & 0x03ffffffu;
     if (w == 0) { d.op = Op::Nop; return d; }
-    if (opcode == 0x1c) {\n        switch(fn){ case 0x08:d.op=Op::Paddw;break; case 0x09:d.op=Op::Psubw;break; case 0x29:d.op=Op::Pand;break; case 0x2a:d.op=Op::Por;break; case 0x2b:d.op=Op::Pxor;break; case 0x2c:d.op=Op::Pnor;break; default:break; }\n    } else if (opcode == 0) {
+    if (opcode == 0x1c) {
+        switch(fn){ case 0x08:d.op=Op::Paddw;break; case 0x09:d.op=Op::Psubw;break; case 0x29:d.op=Op::Pand;break; case 0x2a:d.op=Op::Por;break; case 0x2b:d.op=Op::Pxor;break; case 0x2c:d.op=Op::Pnor;break; default:break; }
+    } else if (opcode == 0) {
         switch (fn) {
             case 0x00: d.op=Op::Sll; break; case 0x02: d.op=Op::Srl; break;
             case 0x0a: d.op=Op::Movz; break; case 0x0b: d.op=Op::Movn; break;
@@ -111,7 +113,8 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
     uint32_t branch_target = 0;
 
     switch (d.op) {
-        case Op::Nop: case Op::Sync: break;\n        case Op::Paddw: case Op::Psubw: case Op::Pand: case Op::Por: case Op::Pxor: case Op::Pnor: {
+        case Op::Nop: case Op::Sync: break;
+        case Op::Paddw: case Op::Psubw: case Op::Pand: case Op::Por: case Op::Pxor: case Op::Pnor: {
             uint64_t lo=0,hi=0;
             for(unsigned lane=0;lane<4;++lane){
                 uint32_t x=uint32_t(c.gpr[d.rs]>>(lane%2*32)); if(lane>=2)x=uint32_t(c.gpr_hi[d.rs]>>((lane-2)*32));
