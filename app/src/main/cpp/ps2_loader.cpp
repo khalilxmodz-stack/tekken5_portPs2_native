@@ -21,7 +21,7 @@ bool inspect_elf_irx(const std::vector<uint8_t>& b,ImageInfo& out,std::string& e
  out.type=u16(b,16);out.machine=u16(b,18);out.entry=u32(b,24);
  if(out.machine!=8){e="ELF machine is not MIPS";return false;}
  if(out.type!=2&&out.type!=3&&out.type!=1){e="unsupported ELF object type";return false;}
- const uint32_t phoff=u32(b,28),shoff=u32(b,32);const uint16_t phents=u16(b,42),phnum=u16(b,44),shents=u16(b,46),shnum=u16(b,48);
+ const uint32_t phoff=u32(b,28),shoff=u32(b,32);const uint16_t ehsize=u16(b,40),phents=u16(b,42),phnum=u16(b,44),shents=u16(b,46),shnum=u16(b,48);\n if(ehsize<52){e="invalid ELF header size";return false;}
  out.is_irx=out.type==1;
  if(out.type==1){
   if(shents<40||shnum==0||!range(b.size(),shoff,uint64_t(shents)*shnum)){e="invalid IRX section table";return false;}
@@ -29,15 +29,18 @@ bool inspect_elf_irx(const std::vector<uint8_t>& b,ImageInfo& out,std::string& e
   out.module_name="MIPS relocatable module";return true;
  }
  if(phents<32||phnum==0||!range(b.size(),phoff,uint64_t(phents)*phnum)){e="invalid ELF program header table";return false;}
- for(uint16_t i=0;i<phnum;i++){size_t o=phoff+size_t(i)*phents;if(u32(b,o)!=1)continue;LoadSegment s;s.address=u32(b,o+8);s.file_size=u32(b,o+16);s.memory_size=u32(b,o+20);s.flags=u32(b,o+24);uint32_t off=u32(b,o+4);if(s.file_size>s.memory_size||!range(b.size(),off,s.file_size)){e="invalid ELF load segment";return false;}if(uint64_t(s.address)+s.memory_size>0x100000000ULL){e="ELF segment address overflow";return false;}out.segments.push_back(s);}
- if(out.segments.empty()){e="ELF has no PT_LOAD segments";return false;}return true;
+ for(uint16_t i=0;i<phnum;i++){size_t o=phoff+size_t(i)*phents;if(u32(b,o)!=1)continue;LoadSegment s;s.address=u32(b,o+8);s.file_size=u32(b,o+16);s.memory_size=u32(b,o+20);s.flags=u32(b,o+24);uint32_t off=u32(b,o+4),align=u32(b,o+28);if(s.file_size>s.memory_size||!range(b.size(),off,s.file_size)){e="invalid ELF load segment";return false;}if(align>1&&((align&(align-1))!=0||(off%align)!=(s.address%align))){e="invalid ELF segment alignment";return false;}uint32_t physical=s.address;if((physical&0xe0000000u)==0x80000000u||(physical&0xe0000000u)==0xa0000000u)physical&=0x1fffffffu;if(uint64_t(physical)+s.memory_size>MemoryBus::kEeRamSize){e="ELF segment is outside mapped EE RAM";return false;}out.segments.push_back(s);}
+ if(out.segments.empty()){e="ELF has no PT_LOAD segments";return false;}
+ bool executable_entry=false;uint32_t entry=out.entry;if((entry&0xe0000000u)==0x80000000u||(entry&0xe0000000u)==0xa0000000u)entry&=0x1fffffffu;
+ for(const auto&s:out.segments){uint32_t start=s.address;if((start&0xe0000000u)==0x80000000u||(start&0xe0000000u)==0xa0000000u)start&=0x1fffffffu;if((s.flags&1u)&&entry>=start&&uint64_t(entry)<uint64_t(start)+s.memory_size)executable_entry=true;}
+ if(!executable_entry){e="ELF entry point is not inside an executable PT_LOAD segment";return false;}return true;
 }
 bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std::string& e,const ImportResolver& resolver){
  if(!inspect_elf_irx(b,info,e))return false;
  if(!info.is_irx){
   const uint32_t phoff=u32(b,28);const uint16_t ents=u16(b,42),num=u16(b,44);std::vector<Write>writes;
   for(uint16_t i=0;i<num;i++){size_t p=phoff+size_t(i)*ents;if(u32(b,p)!=1)continue;const uint32_t off=u32(b,p+4),addr=u32(b,p+8),filesz=u32(b,p+16),memsz=u32(b,p+20);
-   if(uint64_t(addr)+memsz>MemoryBus::kEeRamSize){e="ELF segment is outside mapped EE RAM";return false;}
+   uint32_t physical=addr;if((physical&0xe0000000u)==0x80000000u||(physical&0xe0000000u)==0xa0000000u)physical&=0x1fffffffu;if(uint64_t(physical)+memsz>MemoryBus::kEeRamSize){e="ELF segment is outside mapped EE RAM";return false;}
    Write w;w.address=addr;w.bytes.assign(memsz,0);std::copy(b.begin()+off,b.begin()+off+filesz,w.bytes.begin());writes.push_back(std::move(w));
   }
   for(const auto&w:writes)if(!m.copy_to(w.address,w.bytes.data(),w.bytes.size())){e="ELF segment destination is unmapped";return false;}
