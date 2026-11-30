@@ -49,6 +49,8 @@ Decoded decode(uint32_t w) {
             case 0x08: // MMI0
                 if (d.shamt == 0) d.op = Op::Paddw;
                 else if (d.shamt == 1) d.op = Op::Psubw;
+                else if (d.shamt == 2) d.op = Op::Paddh;
+                else if (d.shamt == 3) d.op = Op::Psubh;
                 break;
             case 0x09: // MMI2
                 if (d.shamt == 18) d.op = Op::Pand;
@@ -130,13 +132,14 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
 
     switch (d.op) {
         case Op::Nop: case Op::Sync: break;
-        case Op::Paddw: case Op::Psubw: case Op::Pand: case Op::Por: case Op::Pxor: case Op::Pnor: {
+        case Op::Paddw: case Op::Psubw: case Op::Paddh: case Op::Psubh: case Op::Pand: case Op::Por: case Op::Pxor: case Op::Pnor: {
             uint64_t lo=0,hi=0;
             for(unsigned lane=0;lane<4;++lane){
                 uint32_t x=uint32_t(c.gpr[d.rs]>>(lane%2*32)); if(lane>=2)x=uint32_t(c.gpr_hi[d.rs]>>((lane-2)*32));
                 uint32_t y=uint32_t(c.gpr[d.rt]>>(lane%2*32)); if(lane>=2)y=uint32_t(c.gpr_hi[d.rt]>>((lane-2)*32));
                 uint32_t z=0;
-                switch(d.op){case Op::Paddw:z=x+y;break;case Op::Psubw:z=x-y;break;case Op::Pand:z=x&y;break;case Op::Por:z=x|y;break;case Op::Pxor:z=x^y;break;case Op::Pnor:z=~(x|y);break;default:break;}
+                switch(d.op){case Op::Paddw:z=x+y;break;case Op::Psubw:z=x-y;break;case Op::Paddh:z=(x&0xffffu)+(y&0xffffu);break;case Op::Psubh:z=(x&0xffffu)-(y&0xffffu);break;case Op::Pand:z=x&y;break;case Op::Por:z=x|y;break;case Op::Pxor:z=x^y;break;case Op::Pnor:z=~(x|y);break;default:break;}
+                if(d.op==Op::Paddh||d.op==Op::Psubh)z&=0xffffu;
                 if(lane<2)lo|=uint64_t(z)<<(lane*32);else hi|=uint64_t(z)<<((lane-2)*32);
             }
             c.gpr[d.rd]=lo;c.gpr_hi[d.rd]=hi;break;
