@@ -6,7 +6,14 @@
 #include <cstdint>
 #include <string>
 namespace ps2 {
-struct IopState {uint32_t gpr[32]{};uint32_t pc=0;bool halted=false;uint64_t instructions=0;};
+struct IopState {
+ uint32_t gpr[32]{};
+ uint32_t pc=0;
+ uint32_t delayed_target=0;
+ bool delay_pending=false;
+ bool halted=false;
+ uint64_t instructions=0;
+};
 class Ps2System {
 public:
  MemoryBus memory;DmaController dma;SifBridge sif;GraphicsSynthesizer gs;
