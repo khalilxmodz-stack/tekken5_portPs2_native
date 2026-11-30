@@ -107,7 +107,10 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
     const uint32_t delayed_target = c.delayed_target;
     uint32_t next_pc = old_pc + 4;
     const int64_t signed_imm = static_cast<int16_t>(d.imm);
-    const uint32_t address = static_cast<uint32_t>(c.gpr[d.rs] + signed_imm);
+    uint32_t address = static_cast<uint32_t>(c.gpr[d.rs] + signed_imm);
+    if ((address & 0xe0000000u) == 0x80000000u ||
+        (address & 0xe0000000u) == 0xa0000000u)
+        address &= 0x1fffffffu;
     bool schedules_branch = false;
     uint32_t branch_target = 0;
 
