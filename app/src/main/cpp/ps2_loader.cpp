@@ -76,7 +76,7 @@ bool load_elf_irx(const std::vector<uint8_t>& b,MemoryBus& m,ImageInfo& info,std
    if(uint64_t(sym)*symtab.entsize+16>symtab.size){e="IRX relocation symbol index outside table";return false;}
    const size_t so=symtab.offset+size_t(sym)*symtab.entsize;const uint32_t nameoff=u32(b,so),value=u32(b,so+4);const uint16_t shndx=u16(b,so+14);const std::string symbol_name=str_at(b,strtab,nameoff);
    uint32_t S=0;
-   if(shndx==0){const std::string name=str_at(b,strtab,nameoff);if(name.empty()||!resolver||!resolver(name,S)){e="unresolved IRX import: "+name;return false;}}
+   if(shndx==0){if(symbol_name.empty()||!resolver||!resolver(symbol_name,S)){e="unresolved IRX import: "+symbol_name;return false;}}
    else if(shndx==0xfff1)S=value;
    else if(shndx<shnum)S=addresses[shndx]+value;
    else {e="unsupported IRX symbol section index";return false;}
