@@ -170,7 +170,7 @@ bool GraphicsSynthesizer::consume_gif(const uint8_t* data,size_t bytes,
             if(host_to_local && transfer_configured) {
                 if(dpsm!=0u){error="GS host-to-local IMAGE currently supports PSMCT32 only";return false;}
                 const uint32_t stride=dbw*64u;
-                const uint64_t base=uint64_t(dbp)*8192u;
+                const uint64_t base=uint64_t(dbp)*256u;
                 const size_t pixels=image_bytes/4u;
                 const uint64_t region_pixels=uint64_t(rrw)*rrh;
                 const size_t count=static_cast<size_t>(std::min<uint64_t>(pixels,region_pixels));
