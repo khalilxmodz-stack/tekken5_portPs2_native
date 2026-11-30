@@ -31,12 +31,29 @@ int main(){
 
  uint8_t block[32];for(int i=0;i<32;i++)block[i]=uint8_t(i+1);assert(mem.copy_to(0x2000,block,32));
  DmaController dma;assert(dma.start_normal(2,0x2000,0x3000,2,mem,error));uint8_t copied[32]{};assert(mem.copy_from(0x3000,copied,32));for(int i=0;i<32;i++)assert(copied[i]==block[i]);
+ // REF reads its QWC payload from ADDR, then continues with the next tag.
+ assert(mem.write32(0x5000,1u|(3u<<28)));assert(mem.write32(0x5004,0x2000));
+ assert(mem.write32(0x5010,(7u<<28)));assert(mem.write32(0x5014,0));
+ assert(dma.start_chain(3,0x5000,0x6000,mem,error));assert(dma.channel(3).complete&&dma.channel(3).transferred_qwc==1);
+ uint8_t chain_copy[16]{};assert(mem.copy_from(0x6000,chain_copy,16));for(int i=0;i<16;i++)assert(chain_copy[i]==block[i]);
+ // CALL/RET uses a bounded return stack and resumes at the tag after CALL.
+ assert(mem.write32(0x5200,(5u<<28)));assert(mem.write32(0x5204,0x5300));
+ assert(mem.write32(0x5210,(7u<<28)));assert(mem.write32(0x5214,0));
+ assert(mem.write32(0x5300,(6u<<28)));assert(mem.write32(0x5304,0));
+ assert(dma.start_chain(4,0x5200,0x6100,mem,error));assert(dma.channel(4).complete);
  SifBridge sif;SifPacket packet{1,32,0x2000,0x4000};assert(sif.send(packet)&&sif.pending()==1);SifPacket got;assert(sif.receive(got)&&got.size==32);assert(sif.transfer(got,mem,error));
+ assert(sif.send(SifPacket{2,16,0x2000,0x4100}));assert(sif.process_one(mem,got,error)&&got.command==2&&sif.pending()==0);
+ uint8_t sif_copy[16]{};assert(mem.copy_from(0x4100,sif_copy,16));for(int i=0;i<16;i++)assert(sif_copy[i]==block[i]);
 
  GraphicsSynthesizer gs;uint8_t gif[32]{};uint64_t tag=1ULL|(1ULL<<15)|(1ULL<<60);
  for(int i=0;i<8;i++){gif[i]=uint8_t(tag>>(8*i));}
  gif[8]=1;const uint64_t color=0x44332211ULL;for(int i=0;i<8;i++)gif[16+i]=uint8_t(color>>(8*i));
  assert(gs.consume_gif(gif,sizeof(gif),error));assert(gs.register_value(1)==color&&gs.gif_qwords()==2);
+ // PACKED A+D takes the destination GS register from the high 64 bits.
+ uint8_t ad[32]{};uint64_t adtag=1ULL|(1ULL<<15)|(1ULL<<60);
+ for(int i=0;i<8;i++)ad[i]=uint8_t(adtag>>(8*i));
+ ad[8]=uint8_t(color);ad[9]=uint8_t(color>>8);ad[10]=uint8_t(color>>16);ad[11]=uint8_t(color>>24);ad[24]=1;
+ assert(gs.consume_gif(ad,sizeof(ad),error));assert(gs.register_value(1)==color);
 
  Ps2System system;
  // addiu v0,zero,7
