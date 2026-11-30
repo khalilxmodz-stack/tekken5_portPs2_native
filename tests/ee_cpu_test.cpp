@@ -49,7 +49,7 @@ int main() {
 
     // KSEG0 cached aliases translate to physical EE RAM.
     ram[16] = 0x78; ram[17] = 0x56; ram[18] = 0x34; ram[19] = 0x12;
-    c.pc = 36; c.gpr[1] = 0x80000010ULL;
+    c.pc = 40; c.gpr[1] = 0x80000010ULL;
     assert(step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
     assert(c.gpr[9] == 0x12345678ULL);
 
@@ -57,7 +57,7 @@ int main() {
     c.pc = 40;
     c.gpr[1] = 63;
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
-    assert(c.pc == 40 && !error.empty());
+    assert(c.pc == 44 && !error.empty());
 
     std::cout << "EE interpreter tests passed\n";
     return 0;
