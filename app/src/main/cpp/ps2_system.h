@@ -18,7 +18,7 @@ class Ps2System {
 public:
  MemoryBus memory;DmaController dma;SifBridge sif;GraphicsSynthesizer gs;
  ee::CpuState ee_cpu;IopState iop_cpu;
- bool load_elf(const std::vector<uint8_t>& image,ImageInfo& info,std::string& error);
+ bool load_elf(const std::vector<uint8_t>& image,ImageInfo& info,std::string& error);\n bool load_irx(const std::vector<uint8_t>& image,ImageInfo& info,std::string& error,const ImportResolver& resolver={});
  bool step_iop(std::string& error);
  bool step_ee(std::string& error);
 };
