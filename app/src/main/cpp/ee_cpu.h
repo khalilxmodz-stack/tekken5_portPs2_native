@@ -24,7 +24,7 @@ enum class Op {
     Mfhi, Mthi, Mflo, Mtlo, Mult, Multu, Div, Divu,
     Daddiu, Daddu, Dsubu, Dsll, Dsrl, Dsra, Dsll32, Dsrl32, Dsra32, Dsllv, Dsrlv, Dsrav,
     Lb, Lbu, Lh, Lhu, Lw, Lwu, Ld, Lwl, Lwr, Sb, Sh, Sw, Sd, Swl, Swr,
-    Paddw, Psubw, Pand, Por, Pxor, Pnor, Unknown
+    Paddw, Psubw, Paddh, Psubh, Pand, Por, Pxor, Pnor, Unknown
 };
 
 struct Decoded {
