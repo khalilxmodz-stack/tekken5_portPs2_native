@@ -161,6 +161,40 @@ bool Ps2System::step_iop(std::string&e){
  return true;
 }
 
+bool Ps2System::write_dma_register(size_t id,DmaRegister reg,uint32_t value,std::string& error) {
+ if(!dma.write_register(id,reg,value,error))return false;
+ if(reg!=DmaRegister::CHCR || (value&0x100u)==0)return true;
+ auto& channel=dma.channel(id);
+ if(channel.busy){error="DMA channel already busy";return false;}
+ channel.busy=true;channel.complete=false;channel.irq=false;
+ const bool irq=(value&0x80000000u)!=0;
+ const uint32_t mode=(value>>2)&3u;
+ bool ok=false;
+ if(mode!=0){
+  error="DMA chain mode must use the dedicated chain executor; register-triggered chain mode is not yet wired to devices";
+ }else if(id==2){
+  if((value&1u)==0){error="GIF DMA requires EE-to-GS direction";} 
+  else if(channel.qwc>GraphicsSynthesizer::kVramSize/16u){error="GIF DMA QWC exceeds GS transfer limit";}
+  else {
+   const size_t bytes=size_t(channel.qwc)*16u;
+   std::vector<uint8_t> stream(bytes);
+   if(bytes&&!memory.copy_from(channel.madr,stream.data(),bytes))error=memory.last_error();
+   else ok=gs.consume_gif(stream.data(),stream.size(),error);
+   if(ok){channel.transferred_qwc+=channel.qwc;channel.madr+=static_cast<uint32_t>(bytes);}
+  }
+ }else if(id==5 || id==6){
+  SifPacket packet;
+  if(sif.process_one(memory,packet,error)){
+   channel.transferred_qwc+=(packet.size+15u)/16u;
+   channel.madr=packet.source+packet.size;
+   ok=true;
+  }
+ }else{
+  error="device DMA execution is currently implemented for GIF channel 2 and SIF channels 5/6";
+ }
+ dma.finish_device_transfer(id,ok,irq);
+ return ok;
+}
 bool Ps2System::process_sif_packet(std::string& error) {
  SifPacket packet;
  return sif.process_one(memory,packet,error);
