@@ -17,7 +17,7 @@ bool Ps2System::boot_iso(const std::vector<uint8_t>& image,ImageInfo& info,std::
  std::string text(cnf.begin(),cnf.end()),boot_path;
  size_t pos=0;
  while(pos<text.size()){
-  size_t end=text.find_first_of("\\r\\n",pos);if(end==std::string::npos)end=text.size();
+  size_t end=text.find_first_of("\r\n",pos);if(end==std::string::npos)end=text.size();
   std::string line=text.substr(pos,end-pos);pos=end+1;
   size_t eq=line.find('=');if(eq==std::string::npos)continue;
   std::string key=line.substr(0,eq);for(char&ch:key)ch=char(std::toupper(static_cast<unsigned char>(ch)));
