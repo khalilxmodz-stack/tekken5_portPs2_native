@@ -1,4 +1,6 @@
 #include "ps2_gs.h"
+#include <algorithm>
+#include <cmath>
 
 namespace ps2 {
 namespace {
@@ -11,6 +13,47 @@ uint64_t get64(const uint8_t* p) {
 
 GraphicsSynthesizer::GraphicsSynthesizer() : vram_(kVramSize) {}
 
+void GraphicsSynthesizer::rasterize_last_triangle() {
+    if ((regs_[0x00]&7u)!=3u || vertices_.size()<3) return;
+    const GsVertex& a=vertices_[vertices_.size()-3];
+    const GsVertex& b=vertices_[vertices_.size()-2];
+    const GsVertex& c=vertices_[vertices_.size()-1];
+    const uint64_t frame=regs_[0x4c];
+    if (((frame>>24)&0x3fu)!=0u) return; // PSMCT32 only.
+    const uint32_t width=uint32_t((frame>>16)&0x3fu)*64u;
+    if (!width) return;
+    const uint64_t base=uint64_t(frame&0x1ffu)*8192u;
+    const uint64_t offset=regs_[0x18];
+    const int32_t ofx=int32_t(offset&0xffffu)/16;
+    const int32_t ofy=int32_t((offset>>32)&0xffffu)/16;
+    const uint64_t scissor=regs_[0x40];
+    const int32_t sx0=int32_t(scissor&0x7ffu),sx1=int32_t((scissor>>16)&0x7ffu);
+    const int32_t sy0=int32_t((scissor>>32)&0x7ffu),sy1=int32_t((scissor>>48)&0x7ffu);
+    const int32_t ax=int32_t(a.x)/16-ofx, ay=int32_t(a.y)/16-ofy;
+    const int32_t bx=int32_t(b.x)/16-ofx, by=int32_t(b.y)/16-ofy;
+    const int32_t cx=int32_t(c.x)/16-ofx, cy=int32_t(c.y)/16-ofy;
+    const int64_t area=int64_t(bx-ax)*(cy-ay)-int64_t(by-ay)*(cx-ax);
+    if (!area) return;
+    const int32_t minx=std::max({0,sx0,std::min({ax,bx,cx})});
+    const int32_t maxx=std::min({int32_t(width)-1,sx1,std::max({ax,bx,cx})});
+    const int32_t miny=std::max({0,sy0,std::min({ay,by,cy})});
+    const int32_t maxy=std::min({2047,sy1,std::max({ay,by,cy})});
+    if (minx>maxx || miny>maxy) return;
+    const uint32_t rgba=uint32_t(a.r)|(uint32_t(a.g)<<8)|(uint32_t(a.b)<<16)|(uint32_t(a.a)<<24);
+    for(int32_t y=miny;y<=maxy;y++) for(int32_t x=minx;x<=maxx;x++) {
+        const double px=double(x)+0.5,py=double(y)+0.5;
+        const double e0=double(bx-ax)*(py-ay)-double(by-ay)*(px-ax);
+        const double e1=double(cx-bx)*(py-by)-double(cy-by)*(px-bx);
+        const double e2=double(ax-cx)*(py-cy)-double(ay-cy)*(px-cx);
+        if ((area>0 && e0>=0 && e1>=0 && e2>=0) ||
+            (area<0 && e0<=0 && e1<=0 && e2<=0)) {
+            const uint64_t at=base+(uint64_t(y)*width+uint32_t(x))*4u;
+            if(at+4u>vram_.size()) continue;
+            for(unsigned n=0;n<4;n++)vram_[size_t(at)+n]=uint8_t(rgba>>(8*n));
+            ++rasterized_pixels_;
+        }
+    }
+}
 void GraphicsSynthesizer::write_register(uint8_t address,uint64_t value) {
     regs_[address&0x7f]=value;
     if (address==0x01) {
@@ -25,6 +68,7 @@ void GraphicsSynthesizer::write_register(uint8_t address,uint64_t value) {
         vertex.r=color_[0]; vertex.g=color_[1];
         vertex.b=color_[2]; vertex.a=color_[3];
         vertices_.push_back(vertex);
+        if (vertices_.size()%3u==0u) rasterize_last_triangle();
     }
 }
 
