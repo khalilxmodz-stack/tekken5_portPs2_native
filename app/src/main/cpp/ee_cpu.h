@@ -5,10 +5,11 @@
 
 namespace ps2 { namespace ee {
 
-// The EE exposes 128-bit GPRs. This first execution tier models the low 64 bits;
+// EE integer view plus an explicit 128-bit MMI lane bank (low lane mirrors gpr).
 // upper lanes and COP/VU state are deliberately not implied to be implemented.
 struct CpuState {
     uint64_t gpr[32]{};
+    uint64_t gpr_hi[32]{}; // upper 64-bit lane for MMI register view
     uint64_t hi=0, lo=0;
     uint32_t pc=0;
     uint32_t delayed_target=0;
@@ -23,7 +24,7 @@ enum class Op {
     Mfhi, Mthi, Mflo, Mtlo, Mult, Multu, Div, Divu,
     Daddiu, Daddu, Dsubu, Dsll, Dsrl, Dsra, Dsll32, Dsrl32, Dsra32, Dsllv, Dsrlv, Dsrav,
     Lb, Lbu, Lh, Lhu, Lw, Lwu, Ld, Lwl, Lwr, Sb, Sh, Sw, Sd, Swl, Swr,
-    Unknown
+    Paddw, Psubw, Pand, Por, Pxor, Pnor, Unknown
 };
 
 struct Decoded {
