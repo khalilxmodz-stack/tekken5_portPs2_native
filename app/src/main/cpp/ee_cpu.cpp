@@ -60,6 +60,8 @@ Decoded decode(uint32_t w) {
             case 0x2b: d.op=Op::Sltu; break; case 0x2c: d.op=Op::Daddu; break;
             case 0x2e: d.op=Op::Dsubu; break; case 0x38: d.op=Op::Dsll; break;
             case 0x3a: d.op=Op::Dsrl; break; case 0x3b: d.op=Op::Dsra; break;
+            case 0x3c: d.op=Op::Dsll32; break; case 0x3e: d.op=Op::Dsrl32; break;
+            case 0x3f: d.op=Op::Dsra32; break;
             default: break;
         }
     } else {
@@ -143,6 +145,9 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
         case Op::Dsll: c.gpr[d.rd] = c.gpr[d.rt] << d.shamt; break;
         case Op::Dsrl: c.gpr[d.rd] = c.gpr[d.rt] >> d.shamt; break;
         case Op::Dsra: c.gpr[d.rd] = static_cast<uint64_t>(static_cast<int64_t>(c.gpr[d.rt]) >> d.shamt); break;
+        case Op::Dsll32: c.gpr[d.rd] = c.gpr[d.rt] << (d.shamt+32u); break;
+        case Op::Dsrl32: c.gpr[d.rd] = c.gpr[d.rt] >> (d.shamt+32u); break;
+        case Op::Dsra32: c.gpr[d.rd] = static_cast<uint64_t>(static_cast<int64_t>(c.gpr[d.rt]) >> (d.shamt+32u)); break;
         case Op::Dsllv: c.gpr[d.rd] = c.gpr[d.rt] << (c.gpr[d.rs]&63); break;
         case Op::Dsrlv: c.gpr[d.rd] = c.gpr[d.rt] >> (c.gpr[d.rs]&63); break;
         case Op::Dsrav: c.gpr[d.rd] = static_cast<uint64_t>(static_cast<int64_t>(c.gpr[d.rt]) >> (c.gpr[d.rs]&63)); break;
