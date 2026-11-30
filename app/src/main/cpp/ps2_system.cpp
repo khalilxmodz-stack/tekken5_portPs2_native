@@ -1,6 +1,7 @@
 #include "ps2_system.h"
 #include <cstdint>
 #include <limits>
+#include <vector>
 namespace ps2 {
 bool Ps2System::load_elf(const std::vector<uint8_t>&image,ImageInfo&info,std::string&e){
  if(!load_elf_irx(image,memory,info,e))return false;
@@ -128,5 +129,16 @@ bool Ps2System::step_iop(std::string&e){
  }else iop_cpu.pc=next;
  ++iop_cpu.instructions;
  return true;
+}
+
+bool Ps2System::process_sif_packet(std::string& error) {
+ SifPacket packet;
+ return sif.process_one(memory,packet,error);
+}
+bool Ps2System::submit_gif_from_memory(uint32_t address,size_t bytes,std::string& error) {
+ if(bytes>GraphicsSynthesizer::kVramSize*4u){error="GIF submission exceeds system transfer limit";return false;}
+ std::vector<uint8_t> stream(bytes);
+ if(bytes&&!memory.copy_from(address,stream.data(),bytes)){error=memory.last_error();return false;}
+ return gs.consume_gif(stream.data(),stream.size(),error);
 }
 }
