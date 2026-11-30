@@ -71,6 +71,34 @@ int main(){
  assert(system.process_sif_packet(error));
  uint8_t integrated_sif[16]{};assert(system.memory.copy_from(0x1200,integrated_sif,16));
  for(int i=0;i<16;i++)assert(integrated_sif[i]==block[i]);
+ // Device-facing DMA register path: EE DMA channel 2 feeds the GS GIF parser.
+ std::vector<uint8_t> triangle_gif(16+7*16,0);
+ auto put64=[](std::vector<uint8_t>&v,size_t p,uint64_t x){for(int n=0;n<8;n++)v[p+size_t(n)]=uint8_t(x>>(8*n));};
+ put64(triangle_gif,0,7u|(1u<<15));put64(triangle_gif,8,0x0e);
+ const uint64_t gs_values[]={uint64_t(1u<<16),uint64_t(63u<<16)|(uint64_t(63u)<<48),3u,0xff0000ffu,
+  uint64_t(256u)|(uint64_t(256u)<<16),uint64_t(768u)|(uint64_t(256u)<<16),uint64_t(256u)|(uint64_t(768u)<<16)};
+ const uint64_t gs_regs[]={0x4c,0x40,0x00,0x01,0x05,0x05,0x05};
+ for(size_t n=0;n<7;n++){put64(triangle_gif,16+n*16,gs_values[n]);put64(triangle_gif,24+n*16,gs_regs[n]);}
+ GraphicsSynthesizer raster_test;assert(raster_test.consume_gif(triangle_gif.data(),triangle_gif.size(),error));
+ assert(raster_test.rasterized_pixels()>0);
+ const size_t red_pixel=(20u*64u+20u)*4u;
+ assert(raster_test.vram()[red_pixel]==255&&raster_test.vram()[red_pixel+1]==0&&raster_test.vram()[red_pixel+3]==255);
+ Ps2System device_dma;
+ assert(device_dma.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
+ assert(device_dma.write_dma_register(2,DmaRegister::MADR,0x20000,error));
+ assert(device_dma.write_dma_register(2,DmaRegister::QWC,8,error));
+ assert(device_dma.write_dma_register(2,DmaRegister::CHCR,0x101u,error));
+ assert(device_dma.gs.rasterized_pixels()>0&&device_dma.dma.channel(2).complete);
+ assert((device_dma.dma.read_register(2,DmaRegister::CHCR)&0x100u)==0);
+ // SIF0/SIF1 device channels consume queued transfers and expose completion.
+ assert(device_dma.memory.copy_to(0x21000,block,16));
+ assert(device_dma.sif.send(SifPacket{0x55,16,0x21000,0x22000}));
+ assert(device_dma.write_dma_register(5,DmaRegister::MADR,0x21000,error));
+ assert(device_dma.write_dma_register(5,DmaRegister::QWC,1,error));
+ assert(device_dma.write_dma_register(5,DmaRegister::CHCR,0x100u,error));
+ assert(device_dma.dma.channel(5).complete&&device_dma.sif.pending()==0);
+ uint8_t sif_dma_bytes[16]{};assert(device_dma.memory.copy_from(0x22000,sif_dma_bytes,16));
+ for(int n=0;n<16;n++)assert(sif_dma_bytes[n]==block[n]);
  // addiu v0,zero,7
  uint32_t addiu=(9u<<26)|(2u<<16)|7u;
  assert(system.memory.write32(0x1c000000,addiu));assert(system.step_iop(error));assert(system.iop_cpu.gpr[2]==7&&system.iop_cpu.pc==4);
