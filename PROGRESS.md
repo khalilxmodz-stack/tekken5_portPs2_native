@@ -1,12 +1,12 @@
 # Project progress
 
-**Current estimate: 30% — engineering coverage, not game compatibility.**
+**Current estimate: 31% — engineering coverage, not game compatibility.**
 
 This is a transparent weighted scorecard. Each area contributes 10 percentage points to the total. A score reflects implemented and regression-tested behavior, not the number of files or lines of code.
 
 | Area | Score | Evidence / remaining gap |
 |---|---:|---|
-| EE / R5900 | 5/10 | Integer subset plus initial decoded/executed 128-bit lane MMI operations PADDW/PSUBW/PAND/POR/PXOR/PNOR; broader MMI, COP/VU and precise exceptions absent |
+| EE / R5900 | 6/10 | Integer subset and corrected MMI group/subopcode decoding for PADDW/PSUBW (MMI0), PAND/PXOR (MMI2), POR/PNOR (MMI3); broader MMI, COP/VU and precise exceptions absent |
 | IOP / R3000A | 4/10 | Integer subset, loads/stores, selected COP0, arithmetic overflow exceptions; timers, interrupt controller, kernel and broad instruction coverage absent |
 | Memory map | 5/10 | EE/IOP RAM, aliases and scratchpad window; hardware register map and timing incomplete |
 | ELF / IRX loading | 4/10 | ELF segments, BSS, selected relocations and IRX sections/symbols; full boot/module ABI and ISO integration absent |
@@ -17,12 +17,13 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 | Android integration | 2/10 | ARMv7 APK shell and folder selection; no end-to-end game execution |
 | Regression / CI | 4/10 | Host tests and APK build/verification workflow; hardware conformance and broad instruction/device suites absent |
 
-**Total: 30 / 100.**
+**Total: 31 / 100.**
 
 ## Recently added
 
 - Connected ISO9660 SYSTEM.CNF `BOOT2` lookup to executable file loading through `Ps2System::boot_iso`; it mounts the disc image, extracts BOOT2 path, reads the executable and invokes the ELF loader. BIOS/kernel/IOP boot services remain unimplemented, so this is a loader path, not full PS2 boot.
 
+- Corrected MMI decoding to PCSX2-style opcode groups (MMI0/MMI2/MMI3 with sa subopcode); tests now use actual group/subopcode fields rather than treating funct values as individual operations. This is a reference-informed correction, not a compatibility claim.
 - Initial standalone 128-bit MMI lane primitives (`PADDW`, `PSUBW`, `PAND`, `POR`, `PXOR`, `PNOR`) with a host regression test wired into the Android workflow. These initial operations are now decoded/executed through the EE interpreter with upper 64-bit lane state and regression coverage; broader MMI coverage remains.
 
 - Added an ISO9660 reader with PVD mounting, root/directory traversal, case-insensitive lookup, ISO version-suffix handling and bounded file extent reads; added a synthetic image regression test and CI compile/run step (CI result pending).
