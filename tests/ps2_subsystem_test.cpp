@@ -90,6 +90,15 @@ int main(){
  assert(device_dma.write_dma_register(2,DmaRegister::CHCR,0x101u,error));
  assert(device_dma.gs.rasterized_pixels()>0&&device_dma.dma.channel(2).complete);
  assert((device_dma.dma.read_register(2,DmaRegister::CHCR)&0x100u)==0);
+ // EE GIF DMA chain mode routes REF payload directly into the GS endpoint.
+ Ps2System chain_gif;
+ assert(chain_gif.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
+ assert(chain_gif.memory.write32(0x23000,8u|(0u<<28))); // REFE, QWC=8
+ assert(chain_gif.memory.write32(0x23004,0x20000));
+ assert(chain_gif.write_dma_register(2,DmaRegister::TADR,0x23000,error));
+ assert(chain_gif.write_dma_register(2,DmaRegister::CHCR,0x105u,error));
+ assert(chain_gif.gs.rasterized_pixels()>0&&chain_gif.dma.channel(2).complete);
+ assert((chain_gif.dma.read_register(2,DmaRegister::CHCR)&0x100u)==0);
  // SIF0/SIF1 device channels consume queued transfers and expose completion.
  assert(device_dma.memory.copy_to(0x21000,block,16));
  assert(device_dma.sif.send(SifPacket{0x55,16,0x21000,0x22000}));
