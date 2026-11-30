@@ -76,7 +76,8 @@ int main(){
  put32(mod,relOff,0);put32(mod,relOff+4,(1u<<8)|2u);
  ImageInfo moduleInfo;std::string moduleError;assert(inspect_elf_irx(mod,moduleInfo,moduleError));
  assert(load_elf_irx(mod,mem,moduleInfo,moduleError));assert(moduleInfo.sections.size()==1);
- uint32_t relocated=0;assert(mem.read32(0x1c001000,relocated));assert(relocated==0x1c001030);\n Ps2System moduleSystem;ImageInfo loadedModule;std::string loadError;assert(moduleSystem.load_irx(mod,loadedModule,loadError));assert(moduleSystem.iop_cpu.pc==0x1000);
+ uint32_t relocated=0;assert(mem.read32(0x1c001000,relocated));assert(relocated==0x1c001030);
+ Ps2System moduleSystem;ImageInfo loadedModule;std::string loadError;assert(moduleSystem.load_irx(mod,loadedModule,loadError));assert(moduleSystem.iop_cpu.pc==0x1000);
 
  // IOP signed multiply, MFLO, and syscall exception state.
  assert(system.memory.write32(0x1c00001c,(4u<<21)|(2u<<16)|0x18u));
