@@ -72,7 +72,7 @@ int main(){
  uint8_t integrated_sif[16]{};assert(system.memory.copy_from(0x1200,integrated_sif,16));
  for(int i=0;i<16;i++)assert(integrated_sif[i]==block[i]);
  // Device-facing DMA register path: EE DMA channel 2 feeds the GS GIF parser.
- std::vector<uint8_t> triangle_gif(16+7*16,0);
+ std::vector<uint8_t> triangle_gif(16+9*16,0);
  auto put64=[](std::vector<uint8_t>&v,size_t p,uint64_t x){for(int n=0;n<8;n++)v[p+size_t(n)]=uint8_t(x>>(8*n));};
  put64(triangle_gif,0,9u|(1u<<15)|(1ULL<<60));put64(triangle_gif,8,0x0e);
  const uint64_t gs_values[]={uint64_t(1u<<16),uint64_t(63u<<16)|(uint64_t(63u)<<48),
@@ -91,14 +91,14 @@ int main(){
  Ps2System device_dma;
  assert(device_dma.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
  assert(device_dma.write_dma_register(2,DmaRegister::MADR,0x20000,error));
- assert(device_dma.write_dma_register(2,DmaRegister::QWC,8,error));
+ assert(device_dma.write_dma_register(2,DmaRegister::QWC,10,error));
  assert(device_dma.write_dma_register(2,DmaRegister::CHCR,0x101u,error));
  assert(device_dma.gs.rasterized_pixels()>0&&device_dma.dma.channel(2).complete);
  assert((device_dma.dma.read_register(2,DmaRegister::CHCR)&0x100u)==0);
  // EE GIF DMA chain mode routes REF payload directly into the GS endpoint.
  Ps2System chain_gif;
  assert(chain_gif.memory.copy_to(0x20000,triangle_gif.data(),triangle_gif.size()));
- assert(chain_gif.memory.write32(0x23000,8u|(0u<<28))); // REFE, QWC=8
+ assert(chain_gif.memory.write32(0x23000,10u|(0u<<28))); // REFE, QWC=8
  assert(chain_gif.memory.write32(0x23004,0x20000));
  assert(chain_gif.write_dma_register(2,DmaRegister::TADR,0x23000,error));
  assert(chain_gif.write_dma_register(2,DmaRegister::CHCR,0x105u,error));
