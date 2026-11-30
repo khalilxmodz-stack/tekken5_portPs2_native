@@ -75,9 +75,11 @@ Decoded decode(uint32_t w) {
             case 0x19: d.op=Op::Daddiu; break;
             case 0x20: d.op=Op::Lb; break; case 0x21: d.op=Op::Lh; break;
             case 0x23: d.op=Op::Lw; break; case 0x24: d.op=Op::Lbu; break;
-            case 0x25: d.op=Op::Lhu; break; case 0x27: d.op=Op::Lwu; break;
+            case 0x22: d.op=Op::Lwl; break; case 0x25: d.op=Op::Lhu; break;
+            case 0x26: d.op=Op::Lwr; break; case 0x27: d.op=Op::Lwu; break;
             case 0x37: d.op=Op::Ld; break; case 0x28: d.op=Op::Sb; break;
-            case 0x29: d.op=Op::Sh; break; case 0x2b: d.op=Op::Sw; break;
+            case 0x29: d.op=Op::Sh; break; case 0x2a: d.op=Op::Swl; break;
+            case 0x2b: d.op=Op::Sw; break; case 0x2e: d.op=Op::Swr; break;
             case 0x3f: d.op=Op::Sd; break; default: break;
         }
     }
@@ -161,6 +163,43 @@ bool step(CpuState& c, uint32_t word, uint8_t* memory, size_t memory_size,
                 (d.op==Op::Bltz||d.op==Op::Bltzal)?value<0:value>=0;
             if(take){if(d.op==Op::Bltzal||d.op==Op::Bgezal)c.gpr[31]=old_pc+8;
                 schedules_branch=true;branch_target=static_cast<uint32_t>(old_pc+4+signed_imm*4);}
+            break;
+        }
+        case Op::Lwl: case Op::Lwr: {
+            const uint32_t aligned=address&~3u;
+            if (!memory_range(aligned,4,memory_size,memory,error)) return false;
+            const uint32_t word=static_cast<uint32_t>(read_le(memory+aligned,4));
+            const uint32_t old=static_cast<uint32_t>(c.gpr[d.rt]);
+            const uint32_t offset=address&3u;
+            uint32_t value=0;
+            if (d.op==Op::Lwl) {
+                const uint32_t shift=(3u-offset)*8u;
+                const uint32_t preserve=shift?((1u<<shift)-1u):0u;
+                value=(old&preserve)|(word<<shift);
+            } else {
+                const uint32_t shift=offset*8u;
+                const uint32_t preserve=shift?(0xffffffffu<<(32u-shift)):0u;
+                value=(old&preserve)|(word>>shift);
+            }
+            c.gpr[d.rt]=sign_extend32(value);
+            break;
+        }
+        case Op::Swl: case Op::Swr: {
+            const uint32_t aligned=address&~3u;
+            if (!memory_range(aligned,4,memory_size,memory,error)) return false;
+            const uint32_t word=static_cast<uint32_t>(read_le(memory+aligned,4));
+            const uint32_t source=static_cast<uint32_t>(c.gpr[d.rt]);
+            const uint32_t offset=address&3u;
+            uint32_t mask=0,merged=0;
+            if (d.op==Op::Swl) {
+                const uint32_t shift=(3u-offset)*8u;
+                mask=offset==3u?0xffffffffu:((1u<<((offset+1u)*8u))-1u);
+                merged=(word&~mask)|((source>>shift)&mask);
+            } else {
+                mask=offset==0u?0xffffffffu:(0xffffffffu<<(offset*8u));
+                merged=(word&~mask)|((source<<(offset*8u))&mask);
+            }
+            write_le(memory+aligned,4,merged);
             break;
         }
         case Op::Lb: case Op::Lbu: case Op::Lh: case Op::Lhu:
