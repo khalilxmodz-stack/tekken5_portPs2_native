@@ -21,6 +21,8 @@ This is a transparent weighted scorecard. Each area contributes 10 percentage po
 
 ## Recently added
 
+- Initial standalone 128-bit MMI lane primitives (`PADDW`, `PSUBW`, `PAND`, `POR`, `PXOR`, `PNOR`) with a host regression test wired into the Android workflow. This is not yet decoded/integrated into EE CPU state or execution and is not full MMI coverage.
+
 - Added an ISO9660 reader with PVD mounting, root/directory traversal, case-insensitive lookup, ISO version-suffix handling and bounded file extent reads; added a synthetic image regression test and CI compile/run step (CI result pending).
 
 - EE DMA channel 2 CHCR chain mode now walks the existing REFE/CNT/NEXT/REF/REFS/CALL/RET/END tag flow, gathers payload segments with a 64 MiB safety ceiling, and submits the complete stream to the GS GIF parser.
