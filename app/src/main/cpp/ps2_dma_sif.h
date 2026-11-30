@@ -9,8 +9,9 @@
 
 namespace ps2 {
 
+enum class DmaRegister : uint8_t { CHCR, MADR, QWC, TADR };
 struct DmaChannel {
-    uint32_t madr=0, qwc=0, tadr=0;
+    uint32_t chcr=0, madr=0, qwc=0, tadr=0;
     bool busy=false, complete=false, irq=false;
     uint64_t transferred_qwc=0;
 };
@@ -19,6 +20,9 @@ class DmaController {
 public:
     static constexpr size_t kChannels=10;
     static constexpr size_t kMaxChainTags=65536;
+    bool write_register(size_t channel,DmaRegister reg,uint32_t value,std::string& error);
+    uint32_t read_register(size_t channel,DmaRegister reg) const;
+    void finish_device_transfer(size_t channel,bool success,bool irq=false);
     DmaChannel& channel(size_t i) { return channels_.at(i); }
     const DmaChannel& channel(size_t i) const { return channels_.at(i); }
     bool start_normal(size_t channel, uint32_t source, uint32_t destination,
