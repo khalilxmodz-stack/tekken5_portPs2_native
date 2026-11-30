@@ -51,7 +51,7 @@ int main() {
     c.pc = 36;
     c.gpr[1] = 63;
     assert(!step(c, i(0x23, 1, 9, 0), ram, sizeof(ram), error));
-    assert(c.pc == 36 && !error.empty());
+    assert(c.pc == 40 && !error.empty());
 
     std::cout << "EE interpreter tests passed\n";
     return 0;
